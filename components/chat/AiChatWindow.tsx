@@ -240,7 +240,8 @@ export default function AiChatWindow({
                 <p className="mt-2">Mình có thể giúp bạn tìm nơi ở phù hợp hoặc giải đáp về HomeSpace. Bạn cứ chia sẻ khu vực, ngân sách và những tiện ích bạn mong muốn nhé!</p>
               </div>
             </div>
-            {isNewSession && <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pl-11 text-left">
+            {/* Full chat page shows topics in the sidebar "Gợi ý" instead. */}
+            {isNewSession && compact && <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pl-11 text-left">
               {AI_QUICK_TOPICS.map((topic) => (
                 <button
                   key={topic.id}

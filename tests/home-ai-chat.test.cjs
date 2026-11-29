@@ -196,13 +196,14 @@ test("guest can use the shared composer and sees an anonymous greeting; loading 
   assert.doesNotMatch(loading, /Câu hỏi cho HomeSpace AI/);
 });
 
-test("both sizes have identical header, welcome topics, chips and composer; only layout differs", () => {
+test("both sizes share header, chips and composer; welcome topic cards only in compact (full page uses the sidebar)", () => {
   const props = { session: null, customerName: "Bạn", onSendMessage() {}, onSelectTopic() {} };
   for (const size of ["full", "compact"]) {
     const html = renderToStaticMarkup(React.createElement(ChatWindow, { ...props, size }));
-    for (const content of ["HomeSpace Assistant AI", "Xin chào, Bạn", "Tìm hiểu HomeSpace", "Bạn có thể hỏi tiếp:", "Câu hỏi cho HomeSpace AI"]) assert.ok(html.includes(content), `${size}: ${content}`);
+    for (const content of ["HomeSpace Assistant AI", "Xin chào, Bạn", "Bạn có thể hỏi tiếp:", "Câu hỏi cho HomeSpace AI"]) assert.ok(html.includes(content), `${size}: ${content}`);
     assert.doesNotMatch(html, /Đoạn chat mới/);
-    assert.equal((html.match(/HomeSpace là gì\?<\/p>/g) || []).length, 1);
+    assert.equal(html.includes("Tìm hiểu HomeSpace"), size === "compact");
+    assert.equal((html.match(/HomeSpace là gì\?<\/p>/g) || []).length, size === "compact" ? 1 : 0);
     assert.match(html, /data-ai-greeting/); // Welcome is the first assistant bubble.
     assert.equal(html.includes("560px,65svh"), size === "compact");
   }
@@ -319,6 +320,9 @@ test("bulk-delete client sends one collection DELETE and propagates failures", a
 test("bulk-delete action is scoped to AI history and disabled during active work", () => {
   const Sidebar = load("components/chat/ChatSidebar.tsx", {
     "@/data/mock-chat-data": { AI_QUICK_TOPICS: [] },
+    "@/data/ai-rag-topics": { AI_RAG_TOPICS: [] },
+    "@/components/chat/AiRagTopicModal": { default: () => null },
+    "@/components/common/UserAvatar": { default: () => null },
     "next/image": () => null,
   }).default;
   const props = { channel: "ai", onChannelChange() {}, aiSessions: [{ ...detail(), isPinned: true }],

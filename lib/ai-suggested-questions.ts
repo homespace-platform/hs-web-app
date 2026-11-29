@@ -10,7 +10,10 @@ export function suggestedQuestions(messages: ChatMessage[]): string[] {
   const latest = messages.at(-1);
   if (!latest) return RENTER_STARTER_QUESTIONS;
   if (latest.sender !== "them") return [];
+  const norm = (text: string) => text.trim().replace(/\s+/g, " ").toLowerCase();
+  const asked = messages.findLast((m) => m.sender === "me");
+  const askedKey = asked ? norm(asked.content) : "";
   return [...new Set((latest.suggestedQuestions ?? []).filter((text): text is string =>
     typeof text === "string" && text.trim().length > 0 && text.length <= 500
-    && !/[\[\]{}<>]|\.{3}|…/.test(text)).map((text) => text.trim()))].slice(0, 4);
+    && !/[\[\]{}<>]|\.{3}|…/.test(text)).map((text) => text.trim()))].filter((text) => norm(text) !== askedKey).slice(0, 4);
 }

@@ -28,6 +28,11 @@ test("questions follow only the latest message, are complete, capped and never l
   assert.deepEqual(questions.suggestedQuestions([{ ...message, suggestedQuestions: items }]), [prompt, "Phòng nào rộng hơn?", "Phí ra sao?", "Xem thêm được không?"]);
 });
 
+test("chip equal to the user's latest question is dropped", () => {
+  const asked = { sender: "me", content: "  vì SAO bạn   ưu tiên phòng này? " };
+  assert.deepEqual(questions.suggestedQuestions([asked, { ...message, suggestedQuestions: [prompt, "Phí ra sao?"] }]), ["Phí ra sao?"]);
+});
+
 function harness() {
   const slots = [], effects = [];
   let cursor = 0;

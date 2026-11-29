@@ -21,7 +21,8 @@ import {
   ChatChannelType,
   AiChatSession,
 } from "@/types/chat.type";
-import { AI_QUICK_TOPICS } from "@/data/mock-chat-data";
+import { AI_RAG_TOPICS, type AiRagTopic } from "@/data/ai-rag-topics";
+import AiRagTopicModal from "@/components/chat/AiRagTopicModal";
 
 interface ChatSidebarProps {
   channel: ChatChannelType;
@@ -79,6 +80,7 @@ export default function ChatSidebar({
   onToggleShowHidden,
   currentUserId,
 }: ChatSidebarProps) {
+  const [ragTopic, setRagTopic] = useState<AiRagTopic | null>(null);
   const [openSessionMenuId, setOpenSessionMenuId] = useState<string | null>(
     null
   );
@@ -355,20 +357,26 @@ export default function ChatSidebar({
                 <div className="px-1 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                   Gợi ý
                 </div>
-                <div className="flex flex-col gap-1">
-                  {AI_QUICK_TOPICS.slice(0, 5).map((topic) => (
+                <div className="flex max-h-48 flex-col gap-1 overflow-y-auto">
+                  {AI_RAG_TOPICS.map((topic) => (
                     <button
                       key={topic.id}
                       type="button"
-                      onClick={() => onSelectTopic(topic.prompt)}
+                      onClick={() => setRagTopic(topic)}
                       disabled={isAiInitializing || isAiSending}
-                      title={topic.prompt}
+                      title={topic.desc}
                       className="truncate rounded-lg border border-border/60 bg-card px-2.5 py-1.5 text-left text-xs font-medium text-foreground shadow-2xs transition-all hover:border-primary/30 hover:bg-primary/10 hover:text-primary disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
                     >
                       {topic.title}
                     </button>
                   ))}
                 </div>
+                <AiRagTopicModal
+                  topic={ragTopic}
+                  disabled={isAiInitializing || isAiSending}
+                  onPick={onSelectTopic}
+                  onClose={() => setRagTopic(null)}
+                />
               </div>
             )}
           </div>

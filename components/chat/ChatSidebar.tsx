@@ -365,7 +365,7 @@ export default function ChatSidebar({
                       onClick={() => setRagTopic(topic)}
                       disabled={isAiInitializing || isAiSending}
                       title={topic.desc}
-                      className="truncate rounded-lg border border-border/60 bg-card px-2.5 py-1.5 text-left text-xs font-medium text-foreground shadow-2xs transition-all hover:border-primary/30 hover:bg-primary/10 hover:text-primary disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+                      className="shrink-0 truncate rounded-lg border border-border/60 bg-card px-2.5 py-1.5 text-left text-xs font-medium text-foreground shadow-2xs transition-all hover:border-primary/30 hover:bg-primary/10 hover:text-primary disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
                     >
                       {topic.title}
                     </button>

@@ -357,7 +357,7 @@ export default function ChatSidebar({
                 <div className="px-1 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                   Gợi ý
                 </div>
-                <div className="flex max-h-48 flex-col gap-1 overflow-y-auto">
+                <div className="flex flex-col gap-1">
                   {AI_RAG_TOPICS.map((topic) => (
                     <button
                       key={topic.id}

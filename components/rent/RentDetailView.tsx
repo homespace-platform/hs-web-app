@@ -45,7 +45,8 @@ import appointmentService from "@/services/appointment.service";
 import RentalRequestModal from "@/components/rental-request/RentalRequestModal";
 import rentalRequestService from "@/services/rental-request.service";
 import type { RentalRequestResponse } from "@/types/rental-request.type";
-import type { DepositType, ListingAddressResponse } from "@/types/listing.type";
+import type { DepositType, ListingAddressResponse, ListingDetailResponse } from "@/types/listing.type";
+import PriceCompareBlock from "@/components/rent/PriceCompareBlock";
 import { useChatDemo } from "@/components/chat/ChatDemoProvider";
 import type { RelatedListing } from "@/types/chat.type";
 import { chatConversationUrl } from "@/lib/chat-demo-state";
@@ -146,6 +147,8 @@ export interface RentDetailViewProps {
   alertBanner?: React.ReactNode;
   sidebarActions?: React.ReactNode;
   showLandlordContact?: boolean;
+  /** Public detail page only: enables the AI price comparison block. */
+  priceListing?: ListingDetailResponse | null;
 }
 
 export default function RentDetailView({
@@ -154,6 +157,7 @@ export default function RentDetailView({
   alertBanner,
   sidebarActions,
   showLandlordContact = true,
+  priceListing = null,
 }: RentDetailViewProps) {
   const provinceCode = property.provinceCode ?? "";
   const provinceName = property.provinceName ?? property.city;
@@ -381,6 +385,9 @@ export default function RentDetailView({
                 </span>
               )}
             </div>
+
+            {/* The AI price route needs a login (gateway rule), so visitors are skipped instead of sending a request that would be rejected. */}
+            {authenticated && priceListing && <PriceCompareBlock listing={priceListing} />}
 
             {/* Quick Metrics */}
             <div className="mt-5 grid grid-cols-3 gap-2">

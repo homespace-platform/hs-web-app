@@ -40,6 +40,7 @@ export default function RentDetailClient({ id, mode, initialListing = null }: Pr
   const [property, setProperty] = useState<RentPropertyItem | null>(() =>
     initialListing ? toRentProperty(initialListing) : null,
   );
+  const [priceListing, setPriceListing] = useState<ListingDetailResponse | null>(initialListing);
   const [listingStatus, setListingStatus] = useState<string | null>(initialListing?.status ?? null);
   const [loadedFor, setLoadedFor] = useState<string | null>(null);
   const [loadError, setLoadError] = useState(false);
@@ -78,6 +79,7 @@ export default function RentDetailClient({ id, mode, initialListing = null }: Pr
       // Successful API response is authorized by Core, including related tenants.
       setListingStatus(listingDetail.status);
       setProperty(toRentProperty(listingDetail));
+      setPriceListing(listingDetail);
       setLoadError(false);
 
       // Ghi nhận lượt xem (chỉ áp dụng cho tin công khai)
@@ -177,6 +179,7 @@ export default function RentDetailClient({ id, mode, initialListing = null }: Pr
           <RentDetailView
             key={property.id}
             property={property}
+            priceListing={priceListing}
             alertBanner={
               currentStatus === "RESERVED" ? (
                 <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-800 dark:text-amber-200 flex items-center gap-3 text-xs sm:text-sm shadow-xs">

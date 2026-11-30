@@ -3,6 +3,7 @@ import FormField, { inputClass, selectClass } from "./FormField";
 import FormSectionWrapper from "./FormSectionWrapper";
 import PriceSuggestion from "./PriceSuggestion";
 import type { PriceEstimateRequest } from "@/lib/price-suggestion";
+import type { ListingCategory } from "@/types/listing.type";
 import {
   PRICE_UNITS_BY_CATEGORY,
   DEPOSIT_TYPES,
@@ -22,6 +23,7 @@ interface PricingSectionProps {
   errors: FormErrors;
   onChange: (updates: Partial<PricingData>) => void;
   priceRequest?: PriceEstimateRequest | null;
+  priceContext?: { unit?: string | null; area: number; hasLocation: boolean; cityId?: string | null; wardId?: string | null };
 }
 
 function formatVnd(value: number | string | undefined): string {
@@ -37,6 +39,7 @@ export default function PricingSection({
   errors,
   onChange,
   priceRequest = null,
+  priceContext = { area: 0, hasLocation: false },
 }: PricingSectionProps) {
   const currentUnits = PRICE_UNITS_BY_CATEGORY[category] || [
     { value: "VND_MONTH", label: "VNĐ / tháng" },
@@ -91,7 +94,9 @@ export default function PricingSection({
               VNĐ
             </span>
           </div>
-          <PriceSuggestion request={priceRequest} onApply={(price) => onChange({ priceMonthly: String(price) })} />
+          <PriceSuggestion request={priceRequest} onApply={(price) => onChange({ priceMonthly: String(price) })}
+            price={Number(data.priceMonthly)} unit={priceContext.unit} area={priceContext.area} hasLocation={priceContext.hasLocation}
+            cityId={priceContext.cityId} wardId={priceContext.wardId} category={category.toUpperCase() as ListingCategory} />
         </FormField>
 
         {/* Đơn vị tính giá */}

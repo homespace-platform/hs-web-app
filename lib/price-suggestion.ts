@@ -43,3 +43,11 @@ export async function fetchPriceSuggestion(body: PriceEstimateRequest, signal: A
   const response = await axiosClient.post<ApiResponse<PriceEstimate>>("/api/v1/ai/price/estimate", body, { signal, timeout: 8000 });
   return response.data.result;
 }
+
+export type PriceExplain = PriceEstimate & { factors: { key: string; deltaVnd: number }[] };
+
+/** Same body as the estimate; the response adds what would raise the suggested price. Callers must swallow rejections. */
+export async function fetchPriceExplain(body: PriceEstimateRequest, signal: AbortSignal): Promise<PriceExplain> {
+  const response = await axiosClient.post<ApiResponse<PriceExplain>>("/api/v1/ai/price/explain", body, { signal, timeout: 8000 });
+  return response.data.result;
+}

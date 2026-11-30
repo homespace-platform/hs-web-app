@@ -37,3 +37,19 @@ test("no hint without coordinates or for per-person pricing", () => {
   assert.equal(toPriceRequest(room, { latitude: null, longitude: 1 }), null);
   assert.equal(toPriceRequest({ ...room, pricing: { unit: "PERSON_MONTH" } }, address), null);
 });
+
+test("fetchPriceExplain posts the same body to /price/explain and rejects on failure", async () => {
+  const calls = [];
+  let fail = false;
+  const mod = load("lib/price-suggestion.ts", { "@/lib/axios-client": { __esModule: true, default: { post: async (url, body) => {
+    calls.push({ url, body });
+    if (fail) throw new Error("timeout");
+    return { data: { result: { estimate: 1, factors: [{ key: "kitchen", deltaVnd: 1 }] } } };
+  } } } });
+  const ok = await mod.fetchPriceExplain({ a: 1 }, new AbortController().signal);
+  assert.equal(calls[0].url, "/api/v1/ai/price/explain");
+  assert.deepEqual(calls[0].body, { a: 1 });
+  assert.equal(ok.factors[0].key, "kitchen");
+  fail = true;
+  await assert.rejects(mod.fetchPriceExplain({ a: 1 }, new AbortController().signal), /timeout/); // caller swallows
+});

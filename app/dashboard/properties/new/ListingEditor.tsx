@@ -1428,9 +1428,16 @@ export default function ListingEditor({
     : basicInfo.category === "house" ? houseDetails.totalUsableAreaM2 : roomDetails.areaM2);
   const priceAddress = basicInfo.branchId || addressMode === "new" ? selectedAddress : savedUserAddress;
   let priceRequest: ReturnType<typeof toPriceRequest> = null;
-  if (enteredArea > 0 && priceAddress) {
-    try { priceRequest = toPriceRequest(buildCreateListingPayload(buildParams("SAVE_DRAFT", [])), priceAddress); } catch { /* hint only */ }
-  }
+  let priceUnit: string | null = null;
+  try {
+    const pricePayload = buildCreateListingPayload(buildParams("SAVE_DRAFT", []));
+    priceUnit = String(pricePayload.pricing.unit);
+    if (enteredArea > 0 && priceAddress) priceRequest = toPriceRequest(pricePayload, priceAddress);
+  } catch { /* hint only */ }
+  const priceContext = {
+    unit: priceUnit, area: enteredArea > 0 ? enteredArea : 0, hasLocation: Boolean(priceAddress),
+    cityId: priceAddress?.cityId, wardId: priceAddress?.wardId,
+  };
   const pricingSection = (
     <PricingSection
       category={basicInfo.category}
@@ -1438,6 +1445,7 @@ export default function ListingEditor({
       errors={errors}
       onChange={(updates) => setPricing((prev) => ({ ...prev, ...updates }))}
       priceRequest={priceRequest}
+      priceContext={priceContext}
     />
   );
   const locationSection = (

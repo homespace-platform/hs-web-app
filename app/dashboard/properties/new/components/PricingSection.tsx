@@ -1,6 +1,8 @@
 import React, { useMemo } from "react";
 import FormField, { inputClass, selectClass } from "./FormField";
 import FormSectionWrapper from "./FormSectionWrapper";
+import PriceSuggestion from "./PriceSuggestion";
+import type { PriceEstimateRequest } from "@/lib/price-suggestion";
 import {
   PRICE_UNITS_BY_CATEGORY,
   DEPOSIT_TYPES,
@@ -19,6 +21,7 @@ interface PricingSectionProps {
   data: PricingData;
   errors: FormErrors;
   onChange: (updates: Partial<PricingData>) => void;
+  priceRequest?: PriceEstimateRequest | null;
 }
 
 function formatVnd(value: number | string | undefined): string {
@@ -33,6 +36,7 @@ export default function PricingSection({
   data,
   errors,
   onChange,
+  priceRequest = null,
 }: PricingSectionProps) {
   const currentUnits = PRICE_UNITS_BY_CATEGORY[category] || [
     { value: "VND_MONTH", label: "VNĐ / tháng" },
@@ -87,6 +91,7 @@ export default function PricingSection({
               VNĐ
             </span>
           </div>
+          <PriceSuggestion request={priceRequest} onApply={(price) => onChange({ priceMonthly: String(price) })} />
         </FormField>
 
         {/* Đơn vị tính giá */}

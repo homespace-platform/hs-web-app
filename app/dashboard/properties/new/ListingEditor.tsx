@@ -46,6 +46,7 @@ import { fetchListingDescription, toDescriptionRequest } from "@/lib/listing-des
 import { useActionDialog } from "@/components/common/ActionDialog";
 import MonthlyExpensesSection from "./components/MonthlyExpensesSection";
 import PricingSection from "./components/PricingSection";
+import { toPriceRequest } from "@/lib/price-suggestion";
 import LocationSection, { type AddressMode } from "./components/LocationSection";
 import ViewingScheduleSection from "./components/ViewingScheduleSection";
 import DescriptionSection from "./components/DescriptionSection";
@@ -1422,12 +1423,21 @@ export default function ListingEditor({
       onChange={(updates) => setMonthlyExpenses((prev) => ({ ...prev, ...updates }))}
     />
   );
+  // Suggestion needs the real area and a location: the payload builder would otherwise fall back to default areas.
+  const enteredArea = Number(basicInfo.category === "apartment" ? apartmentDetails.areaM2
+    : basicInfo.category === "house" ? houseDetails.totalUsableAreaM2 : roomDetails.areaM2);
+  const priceAddress = basicInfo.branchId || addressMode === "new" ? selectedAddress : savedUserAddress;
+  let priceRequest: ReturnType<typeof toPriceRequest> = null;
+  if (enteredArea > 0 && priceAddress) {
+    try { priceRequest = toPriceRequest(buildCreateListingPayload(buildParams("SAVE_DRAFT", [])), priceAddress); } catch { /* hint only */ }
+  }
   const pricingSection = (
     <PricingSection
       category={basicInfo.category}
       data={pricing}
       errors={errors}
       onChange={(updates) => setPricing((prev) => ({ ...prev, ...updates }))}
+      priceRequest={priceRequest}
     />
   );
   const locationSection = (

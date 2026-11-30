@@ -3,8 +3,9 @@
 import { useRef, useState } from "react";
 import { CheckCircle2 } from "lucide-react";
 import { useAppSelector } from "@/store/hooks";
-import listingService from "@/services/listing.service";
-import { CATEGORY_API, SAMPLE_SIZE, summarizeAreaPrices } from "@/lib/price-area";
+import { CATEGORY_API } from "@/lib/price-area";
+import { buildAnswerView, type AreaForm, type Category } from "@/lib/price-model-area";
+import { fetchAreaDefaults, fetchAreaEstimate } from "@/services/price-model-area.service";
 import AreaPriceResult, { type AreaPriceState } from "./AreaPriceResult";
 
 const CATEGORIES = [
@@ -17,11 +18,13 @@ const FOCUS_RING =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background";
 
 const HIGHLIGHTS = [
-  "Tổng hợp từ giá rao của các tin đang đăng trên HomeSpace",
+  "Ước tính từ model học giá thuê của các tin đăng trên HomeSpace",
   "Lọc theo mức giá, diện tích và nội thất",
-  "Giá rao để tham khảo, có thể thương lượng với chủ nhà",
-  "Cập nhật hằng tháng",
+  "Chỉ để tham khảo, giá thực tế có thể thương lượng với chủ nhà",
+  "Cập nhật theo lần huấn luyện model gần nhất",
 ];
+
+const categoryLabelOf = (category: Category) => CATEGORIES.find((c) => CATEGORY_API[c.id] === category)?.label ?? "";
 
 export default function LocationMapExplorer() {
   const [activeCategory, setActiveCategory] = useState("apartment");
@@ -45,18 +48,22 @@ export default function LocationMapExplorer() {
       setPriceState({ status: "no-area" });
       return;
     }
+    if (!wardId) {
+      setPriceState({ status: "no-ward" });
+      return;
+    }
     const id = ++requestId.current;
     setPriceState({ status: "loading" });
-    try {
-      const page = await listingService.getPublicListings({
-        cityId, ...(wardId ? { wardId } : {}), category: CATEGORY_API[activeCategory], size: SAMPLE_SIZE, sort: "newest",
-      });
-      if (id !== requestId.current) return;
-      const summary = summarizeAreaPrices(page.result ?? [], page.totalElements);
-      setPriceState(summary ? { status: "ready", summary } : { status: "few" });
-    } catch {
-      if (id === requestId.current) setPriceState({ status: "error" });
-    }
+    const category = CATEGORY_API[activeCategory];
+    const defaults = await fetchAreaDefaults(wardId, category); // null on any failure: shown as "unavailable"
+    if (id !== requestId.current) return;
+    setPriceState(defaults ? { status: "ready", defaults, view: buildAnswerView(defaults.answer, categoryLabelOf(category), wardName ?? "") } : { status: "unavailable" });
+  };
+
+  // The visitor changed the form: the trained model prices it now. Ward and category are the ones the shown result belongs to.
+  const estimateForForm = async (ward: string, category: Category, form: AreaForm) => {
+    const result = await fetchAreaEstimate(ward, category, form);
+    return "answer" in result ? { view: buildAnswerView(result.answer, categoryLabelOf(category), wardName ?? "") } : result;
   };
 
   return (
@@ -65,13 +72,13 @@ export default function LocationMapExplorer() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
           <div className="lg:col-span-6 xl:col-span-5 flex flex-col hs-reveal">
             <p className="text-xs font-semibold uppercase tracking-wider text-primary mb-3">
-              Giá rao tham khảo
+              Giá thuê tham khảo
             </p>
             <h2 className="font-heading text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight text-balance text-foreground">
               Tham khảo giá thuê nhà
             </h2>
             <p className="mt-3 text-base text-muted-foreground max-w-2xl">
-              Xem các tin đang đăng và giá rao tại khu vực bạn đã chọn trên thanh điều hướng
+              Xem giá thuê ước tính tại khu vực bạn đã chọn trên thanh điều hướng
             </p>
 
             <div
@@ -111,8 +118,7 @@ export default function LocationMapExplorer() {
 
             <AreaPriceResult
               state={priceState}
-              areaLabel={wardName || cityName}
-              categoryLabel={CATEGORIES.find((c) => c.id === activeCategory)?.label ?? ""}
+              estimate={estimateForForm}
               listHref={`/rent?category=${encodeURIComponent(activeCategory)}`}
             />
 

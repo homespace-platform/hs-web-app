@@ -184,11 +184,6 @@ export default function PriceNegotiationSection({ mode, highlightId, onChanged }
     setLoading(true);
   };
 
-  // Landlord view groups proposals by listing; items arrive newest first, so group order follows the newest proposal.
-  const groups = landlord
-    ? [...shown.reduce((map, item) => map.set(item.listingId, [...(map.get(item.listingId) ?? []), item]), new Map<string, Item[]>()).values()]
-    : [shown];
-
   const badge = (item: Item) => {
     const deadline = formatDeadline(item.respondBy, now);
     const pill = statusPill(item.status, landlord ? "OWNER" : "RENTER");
@@ -199,7 +194,7 @@ export default function PriceNegotiationSection({ mode, highlightId, onChanged }
     );
   };
 
-  // Compact row: who/what, proposed price and status. The full proposal and its actions open in a dialog.
+  // One card per proposal: listing, proposed price and status (plus the renter for a landlord). Details and actions open in a dialog.
   const row = (item: Item) => {
     const delta = priceDelta(item.currentListingPrice, item.proposedAmount);
     const highlighted = item.id === highlightId;
@@ -207,19 +202,29 @@ export default function PriceNegotiationSection({ mode, highlightId, onChanged }
     return (
       <li key={item.id} id={`negotiation-${item.id}`} aria-current={highlighted ? "true" : undefined}>
         <button type="button" aria-haspopup="dialog" onClick={() => setOpenId(item.id)}
-          className={`flex w-full items-center gap-3 px-4 py-3 text-left text-sm transition hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${highlighted ? "bg-primary/5" : ""}`}>
-          {landlord ? <UserAvatar src={item.renterAvatarUrl} name={name} fallbackText={initials(item.renterName)} /> : <ListingThumb item={item} />}
-          <span className="min-w-0 flex-1">
-            <span className="flex items-center gap-1 font-semibold text-foreground">
-              <span className="truncate">{landlord ? name : item.listingTitle || "Tin cho thuê"}</span>
-              {landlord && item.renterVerified ? <BadgeCheck className="h-4 w-4 shrink-0 text-emerald-600" aria-label="Đã xác minh danh tính" /> : null}
-            </span>
-            <span className="block truncate text-muted-foreground">
-              Đề xuất <strong className="text-foreground">{formatMillion(item.proposedAmount)}</strong>/tháng{delta.text ? ` · ${delta.text}` : ""}
-            </span>
+          className={`flex h-full w-full flex-col gap-3 rounded-xl border bg-card p-3 text-left text-sm transition hover:border-primary/50 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${highlighted ? "border-primary ring-2 ring-primary/30" : "border-border"}`}>
+          <span className="flex items-start gap-3">
+            <ListingThumb item={item} />
+            <span className="line-clamp-2 min-w-0 flex-1 font-semibold text-foreground">{item.listingTitle || "Tin cho thuê"}</span>
           </span>
-          {badge(item)}
-          <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <span className="flex items-end justify-between gap-2">
+            <span className="min-w-0">
+              <span className="block text-xs text-muted-foreground">Đề xuất</span>
+              <span className="text-foreground"><strong className="text-base">{formatMillion(item.proposedAmount)}</strong>/tháng</span>
+              {delta.text ? <span className="ml-1.5 text-xs font-semibold text-primary">{delta.text}</span> : null}
+            </span>
+            {badge(item)}
+          </span>
+          <span className="mt-auto flex items-center gap-2 border-t border-border pt-2.5 text-xs text-muted-foreground">
+            {landlord ? (
+              <>
+                <UserAvatar src={item.renterAvatarUrl} name={name} fallbackText={initials(item.renterName)} sizeClassName="h-6 w-6 text-[10px]" />
+                <span className="truncate font-medium text-foreground">{name}</span>
+                {item.renterVerified ? <BadgeCheck className="h-3.5 w-3.5 shrink-0 text-emerald-600" aria-label="Đã xác minh danh tính" /> : null}
+              </>
+            ) : <span>Xem chi tiết</span>}
+            <ChevronRight className="ml-auto h-4 w-4 shrink-0" aria-hidden="true" />
+          </span>
         </button>
       </li>
     );
@@ -304,14 +309,7 @@ export default function PriceNegotiationSection({ mode, highlightId, onChanged }
         <p className="rounded-xl border border-dashed border-border bg-muted/20 p-6 text-center text-sm text-muted-foreground">Không có đề xuất giá nào ở mục này.</p>
       ) : (
         <div className="space-y-5">
-          {groups.map((group) => (
-            <div key={group[0].listingId} className="overflow-hidden rounded-xl border border-border bg-card">
-              {landlord ? (
-                <h3 className="flex min-w-0 items-center gap-3 border-b border-border bg-muted/30 px-4 py-2.5 text-sm"><ListingThumb item={group[0]} /><span className="min-w-0 flex-1"><ListingTitle item={group[0]} /></span><span className="shrink-0 text-xs font-normal text-muted-foreground">{group.length} đề xuất</span></h3>
-              ) : null}
-              <ul className="divide-y divide-border">{group.map(row)}</ul>
-            </div>
-          ))}
+          <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{shown.map(row)}</ul>
           {totalPages > 1 && (
             <nav aria-label="Phân trang đề xuất giá" className="flex items-center justify-center gap-3 text-sm">
               <button type="button" disabled={page <= 1} onClick={() => setPage((p) => p - 1)} className={btnOutline}>Trước</button>

@@ -2,7 +2,7 @@
 
 import React, { Suspense, useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ChevronLeft, ChevronRight, Home, Inbox, RefreshCw, Search, Send } from "lucide-react";
 import { toast } from "sonner";
 import rentalRequestService from "@/services/rental-request.service";
@@ -22,6 +22,7 @@ import { useRequestContracts } from "./useRequestContracts";
 import { useRentalHoldMinutes } from "./useRentalHoldMinutes";
 import { useRequestDecisions } from "./RentalRequestDialogs";
 import PriceNegotiationSection from "@/components/price-negotiation/PriceNegotiationSection";
+import priceNegotiationService from "@/services/price-negotiation.service";
 import RentalRequestCard,{ type RequestCardActions } from "./RentalRequestCard";
 import RentalRequestFilters from "./RentalRequestFilters";
 import RentalRequestDetailModal from "./RentalRequestDetailModal";
@@ -45,6 +46,10 @@ export default function RentalRequestsManagement({ mode }: RentalRequestsManagem
 
 function RentalRequestsManagementView({ mode }: RentalRequestsManagementProps) {
   const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const negotiationId = searchParams.get("negotiationId");
+  const topTab = searchParams.get("tab") === "negotiations" || negotiationId ? "negotiations" : "requests";
   const { initialized, authenticated, userId, login } = useAuth();
   const manageGate = useFeatureGate(PERMISSIONS.RENTAL_REQUEST_MANAGE);
   const contractGate = useFeatureGate(PERMISSIONS.CONTRACT_MANAGE);
@@ -165,6 +170,29 @@ function RentalRequestsManagementView({ mode }: RentalRequestsManagementProps) {
     askAi: () => toast.info("Tính năng đang phát triển."),
   };
 
+  // Badge: landlord = proposals waiting for an answer, renter = proposals sent and still pending.
+  const [pendingProposals, setPendingProposals] = useState(0);
+  const loadPendingProposals = useCallback(() => {
+    if (!initialized || !authenticated) return;
+    const params = { status: "PENDING", size: 1 };
+    (mode === "RECEIVED" ? priceNegotiationService.getOwner(params) : priceNegotiationService.getMy(params))
+      .then((res) => setPendingProposals(res.totalElements ?? 0))
+      .catch(() => setPendingProposals(0));
+  }, [mode, initialized, authenticated]);
+  useEffect(loadPendingProposals, [loadPendingProposals]);
+
+  const switchTab = (next: "requests" | "negotiations") => {
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete("negotiationId");
+    if (next === "negotiations") params.set("tab", "negotiations"); else params.delete("tab");
+    const query = params.toString();
+    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+  };
+  const topTabs = [
+    { key: "requests" as const, label: "Yêu cầu thuê", count: 0 },
+    { key: "negotiations" as const, label: "Đề xuất giá", count: pendingProposals },
+  ];
+
   const HeaderIcon = mode === "RECEIVED" ? Inbox : Send;
   return (
     <div className="space-y-5 animate-in fade-in-50 duration-200">
@@ -189,6 +217,25 @@ function RentalRequestsManagementView({ mode }: RentalRequestsManagementProps) {
         </button>
       </header>
 
+      <div role="tablist" aria-label="Loại yêu cầu" className="flex gap-2 rounded-2xl border border-border bg-card p-2">
+        {topTabs.map((t) => (
+          <button key={t.key} type="button" role="tab" id={`tab-${t.key}`} aria-controls={`panel-${t.key}`} aria-selected={topTab === t.key}
+            onClick={() => switchTab(t.key)}
+            className={`inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${topTab === t.key ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted"}`}>
+            <span>{t.label}</span>
+            {t.count > 0 ? (
+              <span aria-label={`${t.count} đang chờ`} className={`min-w-6 rounded-full px-1.5 py-0.5 text-xs font-bold ${topTab === t.key ? "bg-primary-foreground text-primary" : "bg-primary text-primary-foreground"}`}>{t.count}</span>
+            ) : null}
+          </button>
+        ))}
+      </div>
+
+      {topTab === "negotiations" ? (
+        <div role="tabpanel" id="panel-negotiations" aria-labelledby="tab-negotiations">
+          <PriceNegotiationSection key={negotiationId ?? "list"} mode={mode} highlightId={negotiationId} onChanged={loadPendingProposals} />
+        </div>
+      ) : (
+      <div role="tabpanel" id="panel-requests" aria-labelledby="tab-requests" className="space-y-5">
       <RentalRequestFilters value={statusFilter} onChange={changeFilter} />
 
       {loading ? (
@@ -242,6 +289,8 @@ function RentalRequestsManagementView({ mode }: RentalRequestsManagementProps) {
           )}
         </div>
       )}
+      </div>
+      )}
 
       {depositQuickTarget && <RentalDepositQuickViewModal key={depositQuickTarget.id} request={depositQuickTarget}
         onClose={() => setDepositQuickTarget(null)} onUpdated={fetchRequests}
@@ -277,7 +326,6 @@ function RentalRequestsManagementView({ mode }: RentalRequestsManagementProps) {
         onOpenContract={(contractId) => { closeDetail(); router.push(contractDetailPath(mode === "RECEIVED" ? "landlord" : "tenant", contractId)); }}
       />
       {decisions.dialog}
-      <PriceNegotiationSection mode={mode} />
     </div>
   );
 }

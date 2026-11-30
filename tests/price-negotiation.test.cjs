@@ -44,3 +44,57 @@ test("saving, status labels and time left", () => {
   assert.equal(n.timeLeftText(at(0), now), "Đã hết hạn");
   assert.equal(n.timeLeftText(null, now), "");
 });
+
+test("status pills per viewer and sub-tab statuses", () => {
+  assert.deepEqual(n.statusPill("PENDING", "OWNER"), { label: "Chờ bạn trả lời", tone: "warning" });
+  assert.deepEqual(n.statusPill("PENDING", "RENTER"), { label: "Đang chờ chủ nhà", tone: "warning" });
+  assert.deepEqual(n.statusPill("ACCEPTED", "RENTER"), { label: "Chủ nhà đã chấp nhận", tone: "success" });
+  assert.deepEqual(n.statusPill("AUTO_REJECTED", "OWNER"), { label: "Tự động từ chối", tone: "danger" });
+  assert.deepEqual(n.statusPill("CANCELLED_BY_RENTER", "OWNER"), { label: "Khách đã hủy", tone: "neutral" });
+  assert.deepEqual(n.statusPill("CANCELLED_BY_RENTER", "RENTER"), { label: "Bạn đã hủy", tone: "neutral" });
+  assert.deepEqual(n.statusPill("???", "OWNER"), { label: "???", tone: "neutral" });
+  assert.deepEqual(n.statusesForTab("PENDING"), ["PENDING"]);
+  assert.deepEqual(n.statusesForTab("REJECTED"), ["REJECTED", "AUTO_REJECTED"]);
+  assert.deepEqual(n.statusesForTab("CLOSED"), ["EXPIRED", "CANCELLED_BY_RENTER"]);
+  assert.equal(n.tabForStatus("AUTO_REJECTED"), "REJECTED");
+  assert.equal(n.tabForStatus("EXPIRED"), "CLOSED");
+  assert.equal(n.tabForStatus("???"), null);
+  assert.deepEqual(n.NEGOTIATION_TABS.map((t) => t.label), ["Đang chờ", "Đã chấp nhận", "Đã từ chối", "Hết hạn / Đã hủy"]);
+});
+
+test("deadline and dates use Vietnam time", () => {
+  const now = Date.parse("2026-11-30T17:00:00Z");
+  assert.equal(n.formatDateTime("2026-12-03T16:59:00Z"), "23:59, 03/12/2026");
+  assert.deepEqual(n.formatDeadline("2026-12-03T16:59:00Z", now), { text: "Hết hạn 23:59, 03/12/2026", left: "Còn 2 ngày 23 giờ" });
+  assert.deepEqual(n.formatDeadline("2026-11-30T16:00:00Z", now), { text: "Hết hạn 23:00, 30/11/2026", left: "Đã hết hạn" });
+  assert.deepEqual(n.formatDeadline(null, now), { text: "", left: "" });
+});
+
+test("price delta, comparison and quick proposals", () => {
+  assert.equal(n.formatMillion(14_800_000), "14,8 triệu");
+  assert.equal(n.formatMillion(13_000_000), "13 triệu");
+  assert.equal(n.formatMillion(12_350_000), "12,35 triệu");
+  assert.deepEqual(n.priceDelta(14_800_000, 13_000_000), { amount: 1_800_000, percent: 12, text: "−1,8 triệu · −12%" });
+  assert.deepEqual(n.priceDelta(10_000_000, 11_000_000), { amount: 0, percent: 0, text: "" });
+  assert.equal(n.priceComparisonText(14_800_000, 13_000_000), "Giá tin 14,8 triệu → Đề xuất 13 triệu/tháng");
+  assert.equal(n.quickProposal(14_800_000, 5), 14_100_000);
+  assert.equal(n.quickProposal(14_800_000, 10), 13_300_000);
+  assert.equal(n.quickProposal(14_800_000, 15), 12_600_000);
+  assert.equal(n.quickProposal(150_000, 5), 105_000); // rounds to 100.000, clamped up to the 70% floor
+  assert.equal(n.quickProposal(0, 5), null);
+});
+
+test("initials and accept confirmation lines", () => {
+  assert.equal(n.initials("Nguyễn Văn An"), "NA");
+  assert.equal(n.initials("  an "), "A");
+  assert.equal(n.initials(null), "");
+  assert.deepEqual(n.acceptConfirmLines(14_800_000, 13_000_000, 2), [
+    "Giá tin sẽ đổi từ 14.800.000 ₫ thành 13.000.000 ₫/tháng.",
+    "2 đề xuất khác đang chờ cho tin này sẽ tự động bị từ chối kèm lý do.",
+  ]);
+  assert.deepEqual(n.acceptConfirmLines(14_800_000, 13_000_000, 0), ["Giá tin sẽ đổi từ 14.800.000 ₫ thành 13.000.000 ₫/tháng."]);
+  assert.deepEqual(n.acceptConfirmLines(14_800_000, 13_000_000, null), [
+    "Giá tin sẽ đổi từ 14.800.000 ₫ thành 13.000.000 ₫/tháng.",
+    "Các đề xuất khác đang chờ cho tin này (nếu có) sẽ tự động bị từ chối kèm lý do.",
+  ]);
+});

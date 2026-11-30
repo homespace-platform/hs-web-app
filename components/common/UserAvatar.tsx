@@ -8,6 +8,8 @@ interface UserAvatarProps {
   className?: string;
   sizeClassName?: string;
   fallbackClassName?: string;
+  /** Replaces the single-letter fallback (e.g. two-letter initials). */
+  fallbackText?: string;
 }
 
 export default function UserAvatar({
@@ -16,6 +18,7 @@ export default function UserAvatar({
   className = "",
   sizeClassName = "w-10 h-10 text-sm",
   fallbackClassName = "",
+  fallbackText,
 }: UserAvatarProps) {
   const [hasError, setHasError] = useState(false);
 
@@ -25,7 +28,7 @@ export default function UserAvatar({
   }, [src]);
 
   const displayName = (name || "").trim() || "User";
-  const initial = (displayName.charAt(0) || "U").toUpperCase();
+  const initial = fallbackText || (displayName.charAt(0) || "U").toUpperCase();
 
   if (!src || hasError) {
     return (

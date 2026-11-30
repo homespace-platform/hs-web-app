@@ -4,9 +4,14 @@ export interface PriceNegotiationResponse {
   id: string;
   listingId: string;
   listingTitle?: string | null;
+  // Newer fields: may be absent until the Core API deploys them.
+  listingSlug?: string | null;
+  listingThumbnailUrl?: string | null;
   ownerId: string;
   renterId: string;
   renterName?: string | null;
+  renterAvatarUrl?: string | null;
+  renterVerified?: boolean;
   proposedAmount: number;
   listingPriceAtRequest: number;
   currentListingPrice: number;

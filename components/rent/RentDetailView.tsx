@@ -58,7 +58,8 @@ import ProposePriceDialog from "@/components/price-negotiation/ProposePriceDialo
 import priceNegotiationService from "@/services/price-negotiation.service";
 import { getApiErrorMessage } from "@/utils/apiError";
 import type { PriceNegotiationResponse } from "@/types/price-negotiation.type";
-import { formatVnd } from "@/lib/price-negotiation";
+import { formatDeadline, formatVnd, statusPill } from "@/lib/price-negotiation";
+import { toneClasses } from "@/lib/rental-labels";
 
 const formatPrice = (priceMillion: number) =>
   new Intl.NumberFormat("vi-VN", {
@@ -204,7 +205,9 @@ export default function RentDetailView({
   const [activeRentalRequest, setActiveRentalRequest] = useState<RentalRequestResponse | null>(null);
 
   const [isNegotiationOpen, setIsNegotiationOpen] = useState(false);
-  const [pendingNegotiation, setPendingNegotiation] = useState<PriceNegotiationResponse | null>(null);
+  // Latest proposal of this renter on the listing, any status.
+  const [negotiation, setNegotiation] = useState<PriceNegotiationResponse | null>(null);
+  const [negotiationNow, setNegotiationNow] = useState(() => Date.now());
   const [cancellingNegotiation, setCancellingNegotiation] = useState(false);
   const showNegotiation = isNegotiable && acceptsNewRequests && !isOwner;
   const currentPriceVnd = Math.round(property.priceMillion * 1_000_000);
@@ -213,23 +216,51 @@ export default function RentDetailView({
     if (!authenticated || !property?.id || !showNegotiation) return;
     let active = true;
     priceNegotiationService.getMyByListing(property.id).then((n) => {
-      if (active) setPendingNegotiation(n?.status === "PENDING" ? n : null);
+      if (!active) return;
+      setNegotiation(n);
+      setNegotiationNow(Date.now());
     });
     return () => { active = false; };
   }, [authenticated, property?.id, showNegotiation]);
 
   const cancelNegotiation = async () => {
-    if (!pendingNegotiation || cancellingNegotiation) return;
+    if (!negotiation || cancellingNegotiation) return;
     setCancellingNegotiation(true);
     try {
-      await priceNegotiationService.cancel(pendingNegotiation.id);
-      setPendingNegotiation(null);
+      setNegotiation(await priceNegotiationService.cancel(negotiation.id));
       toast.success("Đã hủy đề xuất giá.");
     } catch (err) {
       toast.error(getApiErrorMessage(err, "Chưa hủy được đề xuất. Vui lòng thử lại."));
     } finally {
       setCancellingNegotiation(false);
     }
+  };
+
+  const startRentalRequest = () => {
+    if (isOwner) {
+      toast.info("Bạn là chủ bài đăng này, không thể tự gửi yêu cầu thuê.");
+      return;
+    }
+    if (!authenticated) {
+      toast.error("Vui lòng đăng nhập để gửi yêu cầu thuê nhà");
+      login();
+      return;
+    }
+    if (!rentalGate.guard()) return;
+    requireKyc(profile, {
+      router,
+      redirect: false,
+      onAllowed: () => setIsRentalModalOpen(true),
+    });
+  };
+
+  const openNegotiationDialog = () => {
+    if (!authenticated) {
+      toast.error("Vui lòng đăng nhập để thương lượng");
+      login();
+      return;
+    }
+    requireKyc(profile, { router, redirect: false, onAllowed: () => setIsNegotiationOpen(true) });
   };
 
   React.useEffect(() => {
@@ -527,23 +558,7 @@ export default function RentDetailView({
                 ) : (
                   <button
                     type="button"
-                    onClick={() => {
-                      if (isOwner) {
-                        toast.info("Bạn là chủ bài đăng này, không thể tự gửi yêu cầu thuê.");
-                        return;
-                      }
-                      if (!authenticated) {
-                        toast.error("Vui lòng đăng nhập để gửi yêu cầu thuê nhà");
-                        login();
-                        return;
-                      }
-                      if (!rentalGate.guard()) return;
-                      requireKyc(profile, {
-                        router,
-                        redirect: false,
-                        onAllowed: () => setIsRentalModalOpen(true),
-                      });
-                    }}
+                    onClick={startRentalRequest}
                     className={`w-full inline-flex items-center justify-center gap-2 rounded-xl bg-primary py-3.5 px-4 text-sm font-bold text-primary-foreground shadow-md shadow-primary/20 hover:bg-primary/90 hover:shadow-lg transition-all cursor-pointer active:scale-[0.98] ${focusRing}`}
                     title={rentalGate.title ?? "Gửi yêu cầu thuê nhà trực tiếp tới chủ nhà"}
                   >
@@ -553,7 +568,7 @@ export default function RentDetailView({
                 )}
 
                 {/* 2. Hàng nút phụ: Đặt lịch xem (+ Thương lượng nếu tin cho phép) */}
-                <div className={`grid gap-2.5 ${showNegotiation && !pendingNegotiation ? "grid-cols-2" : "grid-cols-1"}`}>
+                <div className={`grid gap-2.5 ${showNegotiation && !negotiation ? "grid-cols-2" : "grid-cols-1"}`}>
                   <button
                     type="button"
                     disabled={!publicListing && !hasActiveBooking}
@@ -597,21 +612,10 @@ export default function RentDetailView({
                     )}
                   </button>
 
-                  {showNegotiation && !pendingNegotiation && (
+                  {showNegotiation && !negotiation && (
                     <button
                       type="button"
-                      onClick={() => {
-                        if (!authenticated) {
-                          toast.error("Vui lòng đăng nhập để thương lượng");
-                          login();
-                          return;
-                        }
-                        requireKyc(profile, {
-                          router,
-                          redirect: false,
-                          onAllowed: () => setIsNegotiationOpen(true),
-                        });
-                      }}
+                      onClick={openNegotiationDialog}
                       className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-border bg-card hover:bg-muted text-foreground py-2.5 px-3 text-sm font-bold transition-all cursor-pointer active:scale-[0.98] hover:border-primary/40 ${focusRing}`}
                       title="Đề xuất giá thuê, tiền cọc hoặc các điều khoản mong muốn"
                     >
@@ -621,22 +625,54 @@ export default function RentDetailView({
                   )}
                 </div>
 
-                {showNegotiation && pendingNegotiation && (
-                  <div className="space-y-2 rounded-xl border border-primary/30 bg-primary/5 p-3 text-sm">
-                    <p>
-                      Bạn đã gửi đề xuất <strong>{formatVnd(pendingNegotiation.proposedAmount)}</strong> - đang chờ chủ nhà
-                      {pendingNegotiation.respondBy ? `, hết hạn lúc ${new Date(pendingNegotiation.respondBy).toLocaleString("vi-VN")}` : ""}.
-                    </p>
-                    <button
-                      type="button"
-                      disabled={cancellingNegotiation}
-                      onClick={() => void cancelNegotiation()}
-                      className={`inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-border bg-card px-3 text-sm font-semibold hover:bg-muted disabled:opacity-60 ${focusRing}`}
-                    >
-                      Hủy đề xuất
-                    </button>
-                  </div>
-                )}
+                {showNegotiation && negotiation && (() => {
+                  const pill = statusPill(negotiation.status, "RENTER");
+                  const deadline = formatDeadline(negotiation.respondBy, negotiationNow);
+                  const rejected = negotiation.status === "REJECTED" || negotiation.status === "AUTO_REJECTED";
+                  const requestSent = activeRentalRequest?.status === "PENDING" || activeRentalRequest?.status === "ACCEPTED";
+                  return (
+                    <div className="space-y-2 rounded-xl border border-border bg-muted/30 p-3 text-sm">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-semibold">Đề xuất giá của bạn</span>
+                        <span className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${toneClasses[pill.tone]}`}>{pill.label}</span>
+                      </div>
+                      {negotiation.status === "ACCEPTED" ? (
+                        <p>Chủ nhà đã đồng ý giá <strong>{formatVnd(negotiation.proposedAmount)}</strong>/tháng.</p>
+                      ) : (
+                        <p>Bạn đã đề xuất <strong>{formatVnd(negotiation.proposedAmount)}</strong>/tháng.</p>
+                      )}
+                      {negotiation.status === "PENDING" && deadline.text ? (
+                        <p className="text-xs text-muted-foreground">{deadline.text}{deadline.left ? ` · ${deadline.left.toLowerCase()}` : ""}</p>
+                      ) : null}
+                      {rejected && negotiation.rejectReason ? <p className="text-muted-foreground">Lý do: {negotiation.rejectReason}</p> : null}
+                      {negotiation.status === "PENDING" ? (
+                        <button type="button" disabled={cancellingNegotiation} onClick={() => void cancelNegotiation()}
+                          className={`inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-border bg-card px-3 text-sm font-semibold hover:bg-muted disabled:opacity-60 ${focusRing}`}>
+                          Hủy đề xuất
+                        </button>
+                      ) : negotiation.status === "ACCEPTED" ? (
+                        !requestSent && (
+                          <button type="button" onClick={startRentalRequest}
+                            className={`inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-3 text-sm font-bold text-primary-foreground hover:bg-primary/90 ${focusRing}`}>
+                            <Home className="w-4 h-4" aria-hidden="true" />Gửi yêu cầu thuê
+                          </button>
+                        )
+                      ) : (
+                        <button type="button" onClick={openNegotiationDialog}
+                          className={`inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-border bg-card px-3 text-sm font-semibold hover:bg-muted ${focusRing}`}>
+                          <Handshake className="w-4 h-4" aria-hidden="true" />Gửi đề xuất mới
+                        </button>
+                      )}
+                      <div className="text-center">
+                        <Link href={`/dashboard/rental-requests/my-requests?tab=negotiations&negotiationId=${encodeURIComponent(negotiation.id)}`}
+                          className={`inline-flex items-center gap-1 rounded-md text-xs font-semibold text-primary hover:underline ${focusRing}`}>
+                          <span>Xem đề xuất của tôi</span>
+                          <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                        </Link>
+                      </div>
+                    </div>
+                  );
+                })()}
 
                 {/* Liên hệ qua chat */}
                 <div className="pt-0.5">
@@ -970,7 +1006,7 @@ export default function RentDetailView({
           listingTitle={property.title}
           currentPrice={currentPriceVnd}
           onClose={() => setIsNegotiationOpen(false)}
-          onCreated={(created) => { setIsNegotiationOpen(false); setPendingNegotiation(created); }}
+          onCreated={(created) => { setIsNegotiationOpen(false); setNegotiation(created); setNegotiationNow(Date.now()); }}
         />
       )}
       <BookingAppointmentModal

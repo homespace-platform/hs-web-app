@@ -8,7 +8,7 @@ import priceNegotiationService from "@/services/price-negotiation.service";
 import { getApiErrorMessage } from "@/utils/apiError";
 import type { PriceNegotiationResponse } from "@/types/price-negotiation.type";
 import {
-  NEGOTIATION_MESSAGE_MAX, allowedProposalRange, formatVnd, parseVnd, proposalRangeHint, validateProposal,
+  NEGOTIATION_MESSAGE_MAX, QUICK_PROPOSAL_PERCENTS, allowedProposalRange, quickProposal, formatVnd, parseVnd, proposalRangeHint, validateProposal,
 } from "@/lib/price-negotiation";
 
 interface Props {
@@ -87,6 +87,22 @@ export default function ProposePriceDialog({ listingId, listingTitle, currentPri
             label="Giá bạn đề xuất (mỗi tháng)" value={amountText} onValueChange={setAmountText}
             min={range?.min ?? 0} max={range?.max ?? currentPrice} hint={proposalRangeHint(currentPrice)}
           />
+          {range ? (
+            <div role="group" aria-label="Chọn nhanh mức giảm" className="flex flex-wrap gap-2">
+              {QUICK_PROPOSAL_PERCENTS.map((percent) => {
+                const amount = quickProposal(currentPrice, percent);
+                if (amount === null) return null;
+                const selected = parseVnd(amountText) === amount;
+                return (
+                  <button key={percent} type="button" aria-pressed={selected} aria-label={`Giảm ${percent}%: ${formatVnd(amount)}`}
+                    onClick={() => { setAmountText(String(amount)); setTouched(true); }}
+                    className={`min-h-10 rounded-full border px-4 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${selected ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:bg-muted"}`}>
+                    −{percent}%
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
           {touched && error ? <p role="alert" className="text-xs font-semibold text-destructive">{error}</p> : null}
           <div>
             <label htmlFor={messageId} className="block text-xs font-medium">Lời nhắn cho chủ nhà (không bắt buộc)</label>

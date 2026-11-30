@@ -10,14 +10,22 @@ const priceNegotiationService = {
     return (await axiosClient.post<ApiResponse<Item>>(BASE, payload)).data.result;
   },
 
-  async getMy(params?: { page?: number; size?: number }): Promise<PageResponse<Item>> {
-    return (await axiosClient.get<PageResponse<Item>>(`${BASE}/my`, { params: { page: params?.page ?? 1, size: params?.size ?? 10 } })).data;
+  /** `status` is comma-separated (e.g. "REJECTED,AUTO_REJECTED"); omitted = all statuses. */
+  async getMy(params?: { status?: string; page?: number; size?: number }): Promise<PageResponse<Item>> {
+    return (await axiosClient.get<PageResponse<Item>>(`${BASE}/my`, {
+      params: { status: params?.status || undefined, page: params?.page ?? 1, size: params?.size ?? 10 },
+    })).data;
   },
 
   async getOwner(params?: { listingId?: string; status?: string; page?: number; size?: number }): Promise<PageResponse<Item>> {
     return (await axiosClient.get<PageResponse<Item>>(`${BASE}/owner`, {
       params: { listingId: params?.listingId || undefined, status: params?.status || undefined, page: params?.page ?? 1, size: params?.size ?? 10 },
     })).data;
+  },
+
+  /** One proposal; only its landlord or renter may read it (404 otherwise). */
+  async getById(id: string): Promise<Item> {
+    return (await axiosClient.get<ApiResponse<Item>>(`${BASE}/${encodeURIComponent(id)}`)).data.result;
   },
 
   /** The viewer's latest proposal on a listing; null when none or when the call fails. */

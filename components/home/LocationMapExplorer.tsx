@@ -63,7 +63,7 @@ export default function LocationMapExplorer() {
   // The visitor changed the form: the trained model prices it now. Ward and category are the ones the shown result belongs to.
   const estimateForForm = async (ward: string, category: Category, form: AreaForm) => {
     const result = await fetchAreaEstimate(ward, category, form);
-    return "answer" in result ? { view: buildAnswerView(result.answer, categoryLabelOf(category), wardName ?? "") } : result;
+    return "answer" in result ? { view: buildAnswerView(result.answer, categoryLabelOf(category), wardName ?? ""), answer: result.answer } : result;
   };
 
   return (

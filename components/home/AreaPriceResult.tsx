@@ -4,8 +4,8 @@ import { useId, useState } from "react";
 import Link from "next/link";
 import {
   AREA_INVALID, AREA_LABEL, BATHROOM_LABEL, BEDROOM_LABEL, COUNT_INVALID, FORM_HINT, FURNISHING_LABEL,
-  FURNISHING_OPTIONS, WARD_HINT, formFields, parseAreaM2, parseCount,
-  type AnswerView, type AreaDefaults, type AreaForm, type Category, type Furnishing,
+  FURNISHING_OPTIONS, SEARCH_BUTTON, WARD_HINT, formFields, parseAreaM2, parseCount, rentSearchFor, rentSearchQuery,
+  type AnswerView, type AreaDefaults, type AreaForm, type Category, type Furnishing, type PriceAnswer,
 } from "@/lib/price-model-area";
 
 export type AreaPriceState =
@@ -17,7 +17,7 @@ export type AreaPriceState =
   | { status: "no-area" };     // no city chosen in the header yet
 
 /** The shown answer, or a message for the visitor (for example: the values are outside what the model has learned). */
-type Estimate = (wardId: string, category: Category, form: AreaForm) => Promise<{ view: AnswerView } | { message: string }>;
+type Estimate = (wardId: string, category: Category, form: AreaForm) => Promise<{ view: AnswerView; answer: PriceAnswer } | { message: string }>;
 
 const FIELD = "min-h-11 w-full rounded-xl border border-border bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40";
 
@@ -25,6 +25,8 @@ const FIELD = "min-h-11 w-full rounded-xl border border-border bg-background px-
 function AnswerPanel({ defaults, first, estimate }: { defaults: AreaDefaults; first: AnswerView; estimate: Estimate }) {
   const id = useId();
   const [view, setView] = useState<AnswerView | null>(first);
+  // What the shown price belongs to: "search from this range" must use these, not the half-edited fields below.
+  const [shown, setShown] = useState<{ answer: PriceAnswer; form: AreaForm } | null>({ answer: defaults.answer, form: defaults.form });
   const [area, setArea] = useState(String(defaults.form.areaM2).replace(".", ","));
   const [bedrooms, setBedrooms] = useState(String(defaults.form.bedroomCount ?? ""));
   const [bathrooms, setBathrooms] = useState(String(defaults.form.bathroomCount ?? ""));
@@ -42,11 +44,15 @@ function AnswerPanel({ defaults, first, estimate }: { defaults: AreaDefaults; fi
     if ((fields.includes("bedrooms") && bedroomCount === null) || (fields.includes("bathrooms") && bathroomCount === null)) return setProblem(COUNT_INVALID);
     setProblem(null);
     setBusy(true);
-    const next = await estimate(defaults.wardId, defaults.category, { areaM2, bedroomCount, bathroomCount, furnishingStatus: furnishing });
+    const form = { areaM2, bedroomCount, bathroomCount, furnishingStatus: furnishing };
+    const next = await estimate(defaults.wardId, defaults.category, form);
     setBusy(false);
-    if ("view" in next) setView(next.view);
-    else {
+    if ("view" in next) {
+      setView(next.view);
+      setShown({ answer: next.answer, form });
+    } else {
       setView(null); // never leave an old price next to a message that says these values cannot be priced
+      setShown(null);
       setProblem(next.message);
     }
   };
@@ -60,6 +66,14 @@ function AnswerPanel({ defaults, first, estimate }: { defaults: AreaDefaults; fi
           <p className="mt-2 font-heading text-2xl font-bold text-foreground">{view.estimateLine}</p>
           <p className="text-sm text-foreground">{view.rangeLine}</p>
           <p className="text-xs text-muted-foreground">{view.perM2Line}</p>
+          {shown && (
+            <Link
+              href={`/rent?${rentSearchQuery(rentSearchFor(defaults.category, shown.answer.low, shown.answer.high, shown.form))}`}
+              className="mt-3 inline-flex min-h-11 items-center rounded-xl border border-primary px-4 text-sm font-semibold text-primary hover:bg-primary/5"
+            >
+              {SEARCH_BUTTON}
+            </Link>
+          )}
         </>
       )}
 

@@ -78,6 +78,37 @@ test("the server's explanation is shown only when it is a short plain text", () 
   for (const detail of [undefined, null, "", "   ", 42, [{ msg: "x" }], { a: 1 }, "x".repeat(401)]) assert.equal(m.problemMessage(detail), m.ANSWER_UNAVAILABLE);
 });
 
+test("search from this range: the rent list filters that reproduce what was priced", () => {
+  const form = { areaM2: 69, bedroomCount: 2, bathroomCount: 2, furnishingStatus: "FULLY_FURNISHED" };
+  const s = m.rentSearchFor("APARTMENT", 9_700_000, 11_800_000, form);
+  assert.deepEqual(s, { category: "apartment", minPrice: 9, maxPrice: 12, areaRange: "50_80", beds: "2", baths: "2" });
+  assert.equal(m.rentSearchQuery(s), "category=apartment&minPrice=9&maxPrice=12&areaRange=50_80&beds=2&baths=2");
+  // a room has no bedroom/bathroom filter
+  const room = m.rentSearchFor("ROOM", 5_000_000, 6_000_000, { areaM2: 25, bedroomCount: null, bathroomCount: null, furnishingStatus: "BASIC" });
+  assert.equal(m.rentSearchQuery(room), "category=room&minPrice=5&maxPrice=6&areaRange=under_30");
+  // 3+ rooms collapse to "3", zero rooms is "no filter", prices stay inside the slider's 0-100
+  const big = m.rentSearchFor("HOUSE", 400_000, 120_000_000, { areaM2: 325, bedroomCount: 5, bathroomCount: 0, furnishingStatus: "BASIC" });
+  assert.deepEqual(big, { category: "house", minPrice: 0, maxPrice: 100, areaRange: "over_250", beds: "3", baths: undefined });
+  assert.equal(m.rentSearchQuery(big), "category=house&minPrice=0&maxPrice=100&areaRange=over_250&beds=3");
+  // area buckets: a value on a boundary belongs to the upper bucket
+  for (const [area, id] of [[29.9, "under_30"], [30, "30_50"], [49.9, "30_50"], [50, "50_80"], [80, "80_100"], [100, "100_150"], [250, "over_250"]]) assert.equal(m.areaRangeId(area), id, String(area));
+});
+
+test("the rent page reads the button's link back as exactly those filters", () => {
+  const rent = loadTs("lib/rent-filter-state.ts");
+  const form = { areaM2: 69, bedroomCount: 2, bathroomCount: 3, furnishingStatus: "FULLY_FURNISHED" };
+  const { filter } = rent.readRentState(m.rentSearchQuery(m.rentSearchFor("APARTMENT", 9_700_000, 11_800_000, form)));
+  assert.equal(filter.category, "apartment");
+  assert.equal(filter.minPrice, 9);
+  assert.equal(filter.maxPrice, 12);
+  assert.equal(filter.areaRange, "50_80");
+  assert.equal(filter.beds, "2");
+  assert.equal(filter.baths, "3");
+  assert.equal(filter.furnishingStatus, "all"); // furnishing is not part of the search
+  const room = rent.readRentState(m.rentSearchQuery(m.rentSearchFor("ROOM", 5_000_000, 6_000_000, { areaM2: 25, bedroomCount: null, bathroomCount: null, furnishingStatus: "BASIC" }))).filter;
+  assert.deepEqual([room.category, room.beds, room.baths, room.areaRange], ["room", "all", "all", "under_30"]);
+});
+
 test("money groups with dots on every device", () => {
   assert.equal(m.formatVnd(0), "0");
   assert.equal(m.formatVnd(999), "999");

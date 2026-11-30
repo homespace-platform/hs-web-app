@@ -141,6 +141,10 @@ const chatService = {
     return response.data.result;
   },
 
+  async deleteConversation(conversationId: string): Promise<void> {
+    await axiosClient.delete(`/api/v1/chat/conversations/${encodeURIComponent(conversationId)}`);
+  },
+
   async markRead(conversationId: string): Promise<void> {
     await axiosClient.patch<ApiResponse<unknown>>(
       `/api/v1/chat/conversations/${encodeURIComponent(conversationId)}/read`,

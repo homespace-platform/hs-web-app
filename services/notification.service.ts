@@ -111,6 +111,14 @@ export const NOTIFICATION_CATEGORY_META: Record<
     settingsDescription:
       "Cập nhật yêu cầu thuê, giữ chỗ, hủy thuê, đổi ngày bắt đầu và tiếp tục thuê",
   },
+  PRICE_NEGOTIATION: {
+    category: "PRICE_NEGOTIATION",
+    label: "Đề xuất giá",
+    tag: "Đề xuất giá",
+    settingsTitle: "Đề xuất giá",
+    settingsDescription:
+      "Đề xuất giá thuê mới, chấp nhận, từ chối hoặc hết hạn phản hồi",
+  },
   CHAT: {
     category: "CHAT",
     label: "Tin nhắn",
@@ -155,6 +163,7 @@ export const NOTIFICATION_FILTER_TABS: ReadonlyArray<{
   { id: "PAYMENT", label: "Thanh toán" },
   { id: "APPOINTMENT", label: "Lịch hẹn" },
   { id: "RENTAL_REQUEST", label: "Yêu cầu thuê" },
+  { id: "PRICE_NEGOTIATION", label: "Đề xuất giá" },
   { id: "ACCOUNT", label: "Tài khoản" },
   { id: "SYSTEM", label: "Hệ thống" },
 ];
@@ -397,7 +406,7 @@ export function getNotificationTag(item: NotificationTagItem): string {
 }
 
 export function getNotificationRecipientSideLabel(item: NotificationTagItem): string | null {
-  if (item.category !== "APPOINTMENT" && item.category !== "RENTAL_REQUEST") return null;
+  if (item.category !== "APPOINTMENT" && item.category !== "RENTAL_REQUEST" && item.category !== "PRICE_NEGOTIATION") return null;
   if (item.metadata?.recipientSide === "OWNER") return "Vai trò chủ nhà";
   if (item.metadata?.recipientSide === "RENTER") return "Vai trò người thuê";
   return null;

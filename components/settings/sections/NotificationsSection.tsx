@@ -12,6 +12,7 @@ import {
   MessageSquare,
   UserCheck,
   KeyRound,
+  Tag,
   CreditCard,
   LoaderCircle,
   AlertCircle,
@@ -139,6 +140,8 @@ export default function NotificationsSection() {
         return <Calendar className="w-5 h-5" />;
       case "RENTAL_REQUEST":
         return <KeyRound className="w-5 h-5" />;
+      case "PRICE_NEGOTIATION":
+        return <Tag className="w-5 h-5" />;
       case "CONTRACT":
         return <ShieldCheck className="w-5 h-5" />;
       case "PAYMENT":

@@ -5,6 +5,7 @@ const PROTECTED_ROUTE_PREFIXES = [
   "/notifications",
   "/chat/call",
   "/kyc",
+  "/dashboard",
 ] as const;
 
 export function isProtectedRoute(pathname: string) {

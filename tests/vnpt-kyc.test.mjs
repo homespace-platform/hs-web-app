@@ -64,11 +64,8 @@ test('Settings keeps provider list and starts KYC by opening the shared /kyc pag
  '@/hooks/usePermission': { useFeatureGate: () => ({ allowed: true, title: undefined, guard: () => true }), usePermission: () => true }, '@/lib/permissions': { PERMISSIONS: new Proxy({}, { get: (_, key) => key }) }, '@/store/hooks':{useAppDispatch:()=>()=>{},useAppSelector:fn=>fn({auth:{userId:'alice'},user:{profile:{id:'alice',role:'ADMIN',kycOptional:true}}})},
  },{window:{clearInterval(){},setInterval(){}}}).default;
  runtime.mount(Component);await runtime.settle();assert.doesNotMatch(html(runtime),/Didit|backend|webhook|Tùy chọn|không bắt buộc/);
- const providers=flatten(runtime.tree).filter(n=>n.type==='input'&&n.props.name==='kyc-provider');
- assert.deepEqual(providers.map(n=>n.props.value),['VNPT','FPT','VIETTEL']);
- assert.equal(providers[0].props.checked,true);assert.equal(providers[0].props.disabled,false);
- assert.equal(providers[1].props.disabled,true);assert.equal(providers[2].props.disabled,true);
- assert.match(html(runtime),/FPT AI eKYC/);assert.match(html(runtime),/Viettel AI eKYC/);
+ assert.equal(flatten(runtime.tree).filter(n=>n.type==='input'&&n.props.name==='kyc-provider').length,0);
+ assert.match(html(runtime),/Nhà cung cấp xác minh: VNPT eKYC/);assert.doesNotMatch(html(runtime),/FPT|Viettel|Sắp ra mắt/);
  pushes.length=0;flatten(runtime.tree).find(n=>n.type==='button'&&n.props.className.includes('bg-primary')).props.onClick();await runtime.settle();
  assert.deepEqual(pushes,['/kyc?returnTo=%2Fsettings%2Faccount-security']);assert.deepEqual(calls,[]);assert.equal(flatten(runtime.tree).find(n=>n.type===capture),undefined);runtime.unmount();
 });

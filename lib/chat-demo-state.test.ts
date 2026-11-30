@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { chatConversationUrl, dedupeByParticipant, listingToAttach } from "./chat-demo-state.ts";
+import { chatConversationUrl, dedupeByParticipant, listingToAttach, withoutDeleted } from "./chat-demo-state.ts";
 import type { ChatConversation, ChatMessage, RelatedListing } from "../types/chat.type.ts";
 
 const listing = { id: "l1", title: "Căn hộ", price: "1", location: "Q1", image: "" } as RelatedListing;
@@ -25,5 +25,11 @@ describe("chat state", () => {
     assert.equal(listingToAttach(listing, [msg("them", listing)], "me"), listing);
     assert.equal(listingToAttach(listing, [msg("me", { ...listing, id: "l2" })], "me"), listing);
     assert.equal(listingToAttach(listing, [msg("me", listing), msg("them")], "me"), undefined);
+  });
+
+  it("drops conversations deleted for me so a stale list cannot resurrect them", () => {
+    const items = [row("a", "p1"), row("b", "p2")];
+    assert.deepEqual(withoutDeleted(items, new Set(["a"])).map((item) => item.id), ["b"]);
+    assert.equal(withoutDeleted(items, new Set()), items);
   });
 });

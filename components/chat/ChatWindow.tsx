@@ -45,6 +45,8 @@ import type {
 } from "@/types/chat-api.type";
 import storageService from "@/services/storage.service";
 import chatService from "@/services/chat.service";
+import { useActionDialog } from "@/components/common/ActionDialog";
+import { useChatDemo } from "@/components/chat/ChatDemoProvider";
 import { toast } from "sonner";
 import { listingDetailPath } from "@/lib/listing-detail-access";
 import { chatDocumentFormat, type ChatDocumentFormat } from "@/lib/chat-document-preview";
@@ -216,6 +218,25 @@ export default function ChatWindow({
   isSidebarCollapsed,
   onToggleSidebar,
 }: ChatWindowProps) {
+  const { deleteConversation } = useChatDemo();
+  const { confirm, dialog: confirmDialog } = useActionDialog();
+  const handleDeleteConversation = async () => {
+    const accepted = await confirm({
+      title: "Xóa cuộc trò chuyện",
+      description:
+        "Xóa cuộc trò chuyện này khỏi tài khoản của bạn? Người kia vẫn giữ lại cuộc trò chuyện của họ. Bạn sẽ nhận lại cuộc trò chuyện nếu họ nhắn tin mới (không kèm tin cũ).",
+      confirmLabel: "Xóa",
+      cancelLabel: "Hủy",
+      tone: "danger",
+    });
+    if (!accepted) return;
+    if (await deleteConversation(conversation.id)) {
+      toast.success("Đã xóa cuộc trò chuyện");
+      onBack();
+    } else {
+      toast.error("Không thể xóa cuộc trò chuyện");
+    }
+  };
   const [inputText, setInputText] = useState("");
   const [isDetailsOpen, setIsDetailsOpen] = useState(false);
   const [openMessageMenuId, setOpenMessageMenuId] = useState<string | null>(null);
@@ -1005,12 +1026,10 @@ export default function ChatWindow({
                   </button>
                   <button
                     type="button"
-                    onClick={() =>
-                      toast.info("Tính năng xóa lịch sử trò chuyện đang được phát triển.")
-                    }
+                    onClick={() => void handleDeleteConversation()}
                     className="w-full rounded-lg px-3 py-2 text-left text-xs font-medium text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40"
                   >
-                    Xóa lịch sử tin nhắn
+                    Xóa cuộc trò chuyện
                   </button>
                 </div>
               </details>
@@ -1048,6 +1067,7 @@ export default function ChatWindow({
           title="Ảnh đính kèm"
         />
       )}
+      {confirmDialog}
       {documentPreview && <ChatDocumentModal {...documentPreview} onClose={() => setDocumentPreview(null)} />}
     </div>
   );

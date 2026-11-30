@@ -122,13 +122,7 @@ function AccountKycSection() {
         Xác minh CCCD và khuôn mặt với VNPT eKYC để hoàn tất hồ sơ danh tính của bạn.
       </p>
 
-      {status !== "VERIFIED" && <fieldset disabled={cancelling || canCancel} className="grid grid-cols-1 gap-2 py-2 sm:grid-cols-3 disabled:opacity-70">
-        <legend className="mb-2 text-xs font-semibold">Nhà cung cấp xác minh</legend>
-        {[{ value: "VNPT", label: "VNPT eKYC", available: true }, { value: "FPT", label: "FPT AI eKYC", available: false }, { value: "VIETTEL", label: "Viettel AI eKYC", available: false }].map(item => <label key={item.value} className={`flex items-start gap-2 rounded-xl border p-3 text-xs font-semibold ${item.available ? "border-primary bg-primary/5 text-primary" : "cursor-not-allowed border-border bg-muted/40 text-muted-foreground"}`}>
-          <input type="radio" name="kyc-provider" value={item.value} checked={item.available} disabled={!item.available} readOnly className="mt-0.5 accent-blue-600" />
-          <span>{item.label}{!item.available && <span className="mt-1 block text-[10px] font-normal">Sắp ra mắt</span>}</span>
-        </label>)}
-      </fieldset>}
+      {status !== "VERIFIED" && <p className="text-xs font-semibold text-foreground">Nhà cung cấp xác minh: VNPT eKYC</p>}
       <div className={`rounded-2xl border p-4 sm:p-5 space-y-3 shadow-2xs ${meta.tone}`}>
         <div className="flex items-start gap-3">
           <div className="p-2 rounded-xl bg-card/80 border border-border/60 shrink-0">

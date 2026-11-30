@@ -18,7 +18,7 @@ import chatService from "@/services/chat.service";
 import type { ChatParticipantProfile } from "@/services/chat.service";
 import type { ChatConversation, RelatedListing } from "@/types/chat.type";
 import { legacyAttachmentContent, mapApiConversation, mapApiMessage } from "@/lib/chat-api-mapper";
-import { dedupeByParticipant, listingToAttach } from "@/lib/chat-demo-state";
+import { dedupeByParticipant, listingToAttach, withoutDeleted } from "@/lib/chat-demo-state";
 import { applyPresence, mergePresence, type ChatPresenceMap, type ChatPresenceUpdate } from "@/lib/chat-presence";
 import type {
   ChatApiAttachment,
@@ -151,6 +151,7 @@ type ChatDemoContextValue = {
   ) => Promise<boolean>;
   loadConversationMessages: (conversationId: string) => Promise<void>;
   setActiveConversationId: (conversationId: string | null) => void;
+  deleteConversation: (conversationId: string) => Promise<boolean>;
   toggleHideConversation: (conversationId: string) => void;
   togglePinConversation: (conversationId: string) => void;
   updateParticipantRole: (
@@ -212,6 +213,7 @@ export function ChatDemoProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
   const seenMessageIds = useRef(new Set<string>());
+  const deletedIds = useRef(new Set<string>());
   const conversationVersions = useRef(new Map<string, number>());
   const readVersions = useRef(new Map<string, number>());
   const profileRequests = useRef(new Map<string, Promise<unknown>>());
@@ -221,7 +223,7 @@ export function ChatDemoProvider({ children }: { children: React.ReactNode }) {
       const changed = (id: string) => conversationVersions.current.get(id) !== baseline.get(id);
       return [
         ...current.filter((item) => changed(item.id) && !items.some((api) => api.id === item.id)),
-        ...items.map((item) => {
+        ...withoutDeleted(items, deletedIds.current).map((item) => {
           const existing = current.find((conversation) => conversation.id === item.id);
           if (existing && changed(item.id)) return { ...existing, unreadCount: mergeUnreadCount(existing, item,
             (readVersions.current.get(item.id) ?? 0) > (baseline.get(item.id) ?? 0)) };
@@ -231,6 +233,14 @@ export function ChatDemoProvider({ children }: { children: React.ReactNode }) {
       ];
     });
   }, [currentUserId]);
+  const applyDeleted = useCallback((ids: string[]) => {
+    for (const id of ids) {
+      deletedIds.current.add(id);
+      conversationVersions.current.set(id, (conversationVersions.current.get(id) ?? 0) + 1);
+    }
+    if (activeConversationId.current && ids.includes(activeConversationId.current)) activeConversationId.current = null;
+    setConversations((current) => current.filter((item) => !ids.includes(item.id)));
+  }, []);
   const isReadingConversation = useCallback((id: string) =>
     activeConversationId.current === id && document.visibilityState === "visible" && document.hasFocus(), []);
   const markVisibleRead = useCallback(async (id: string) => {
@@ -312,6 +322,8 @@ export function ChatDemoProvider({ children }: { children: React.ReactNode }) {
     async (message: ChatApiMessage) => {
       const socket = socketRef.current;
       if (!currentUserId || !socket || seenMessageIds.current.has(message.id)) return;
+      // A new message brings a deleted conversation back (the server already dropped the old messages).
+      deletedIds.current.delete(message.conversationId);
       const previous = conversationsRef.current.find((item) => item.id === message.conversationId);
       if (previous?.messages.some((item) => item.id === message.id)) return;
       seenMessageIds.current.add(message.id);
@@ -483,6 +495,9 @@ export function ChatDemoProvider({ children }: { children: React.ReactNode }) {
         });
         socket.on("chat:message:updated", updateMessage);
         socket.on("chat:message:deleted", removeMessage);
+        socket.on("chat:conversation:deleted", (payload: { conversationId?: unknown } | undefined) => {
+          if (typeof payload?.conversationId === "string") applyDeleted([payload.conversationId]);
+        });
         socket.on("chat:call:incoming", (call: ChatCallSignal) => {
           const participantName =
             conversationsRef.current.find(
@@ -554,7 +569,7 @@ export function ChatDemoProvider({ children }: { children: React.ReactNode }) {
       presenceSubscribed.current.clear();
       setPresence({});
     };
-  }, [authenticated, currentUserId, receiveMessage, removeMessage, updateMessage, mergeSummaries, subscribePresence, openCall, refreshParticipantProfile]);
+  }, [authenticated, currentUserId, receiveMessage, removeMessage, applyDeleted, updateMessage, mergeSummaries, subscribePresence, openCall, refreshParticipantProfile]);
 
   useEffect(() => {
     if (!authenticated || !currentUserId) return;
@@ -804,6 +819,21 @@ export function ChatDemoProvider({ children }: { children: React.ReactNode }) {
     [clearPendingListing, currentParticipantProfile, currentUserId, receiveMessage]
   );
 
+  const deleteConversation = useCallback(async (conversationId: string) => {
+    // Legacy duplicate rows of the same participant are shown merged, so they are deleted together.
+    const partnerId = conversationsRef.current.find((item) => item.id === conversationId)?.userId;
+    const ids = partnerId
+      ? conversationsRef.current.filter((item) => item.userId === partnerId).map((item) => item.id)
+      : [conversationId];
+    try {
+      await Promise.all(ids.map((id) => chatService.deleteConversation(id)));
+    } catch {
+      return false;
+    }
+    applyDeleted(ids);
+    return true;
+  }, [applyDeleted]);
+
   const toggleHideConversation = useCallback((conversationId: string) => {
     setConversations((current) =>
       current.map((conversation) =>
@@ -852,6 +882,7 @@ export function ChatDemoProvider({ children }: { children: React.ReactNode }) {
       sendMessage,
       loadConversationMessages,
       setActiveConversationId,
+      deleteConversation,
       toggleHideConversation,
       togglePinConversation,
       updateParticipantRole,
@@ -868,6 +899,7 @@ export function ChatDemoProvider({ children }: { children: React.ReactNode }) {
       sendMessage,
       loadConversationMessages,
       setActiveConversationId,
+      deleteConversation,
       toggleHideConversation,
       togglePinConversation,
       updateParticipantRole,

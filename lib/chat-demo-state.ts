@@ -18,6 +18,11 @@ export function dedupeByParticipant(items: ChatConversation[]): ChatConversation
   return [...kept.values()];
 }
 
+/** Rows of conversations I deleted for myself; a stale list response must not bring them back. */
+export function withoutDeleted<T extends { id: string }>(items: T[], deleted: ReadonlySet<string>): T[] {
+  return deleted.size ? items.filter((item) => !deleted.has(item.id)) : items;
+}
+
 const RECENT_MESSAGES = 10;
 
 /** Pending listing context is attached once, unless I already sent a card for it just now. */

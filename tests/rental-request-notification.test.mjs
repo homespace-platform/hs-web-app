@@ -248,7 +248,8 @@ test('all 26 rental type tags and recipient labels exist, unknown/prototype name
   for (const type of ['unknown', '__proto__', 'constructor']) assert.equal(api.getNotificationTag({ category: 'RENTAL_REQUEST', type }), 'Yêu cầu thuê');
   assert.equal(api.getNotificationRecipientSideLabel({ category: 'RENTAL_REQUEST', metadata: { recipientSide: 'OWNER' } }), 'Vai trò chủ nhà');
   assert.equal(api.getNotificationRecipientSideLabel({ category: 'RENTAL_REQUEST', metadata: { recipientSide: 'RENTER' } }), 'Vai trò người thuê');
-  assert.equal(api.withDefaultPreferences([]).find(item => item.category === 'RENTAL_REQUEST').push, true);
+  assert.equal(api.withDefaultPreferences([]).find(item => item.category === 'RENTAL_REQUEST').push, true);  assert.equal(api.getNotificationTag({ category: 'PRICE_NEGOTIATION', type: 'PRICE_NEGOTIATION_SUBMITTED' }), 'Đề xuất giá');
+  assert.equal(api.getNotificationRecipientSideLabel({ category: 'PRICE_NEGOTIATION', metadata: { recipientSide: 'OWNER' } }), 'Vai trò chủ nhà');
 });
 
 

@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
-import { ArrowUpRight, Mail, Share2 } from "lucide-react";
+import { ArrowUpRight, Download, Mail, Share2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { contactLink, publicLinks } from "@/app/(public-info)/_content/navigation";
@@ -15,13 +15,9 @@ const { about, news, projects, careers, press, support, depositGuide, housingCri
 const aboutLinks = [about, news, projects, careers, press];
 const helpLinks = [support, depositGuide, housingCriteria];
 const legalLinks = [privacy, terms];
-const stores = [
-  { name: "App Store", icon: "/application/appstore.png" },
-  { name: "Google Play", icon: "/application/googleplay.webp" },
-];
+const APK_RELEASES_URL = "https://github.com/homespace-platform/hs-mobile-app/releases";
 
 export default function Footer() {
-  const [store, setStore] = useState("");
   const [shareUrl, setShareUrl] = useState("");
 
   async function shareHomeSpace() {
@@ -104,22 +100,13 @@ export default function Footer() {
 
           <section id="download-app" aria-labelledby="footer-app-title" className="col-span-2 min-w-0 scroll-mt-28 lg:col-span-1">
             <h2 id="footer-app-title" className="mb-3 font-heading text-sm font-bold">Ứng dụng di động</h2>
-            <div className="flex flex-wrap gap-2 lg:flex-col">
-              {stores.map(({ name, icon }) => (
-                <Button
-                  key={name}
-                  type="button"
-                  variant="ghost"
-                  className={`h-11 cursor-pointer justify-start rounded-xl border border-white/20 bg-white/5 px-3 text-white hover:bg-white/10 hover:text-white ${focus}`}
-                  onClick={() => setStore(name)}
-                >
-                  <Image src={icon} alt="" width={21} height={21} unoptimized className="size-[21px] rounded object-contain" />
-                  {name}
-                </Button>
-              ))}
-            </div>
-            <p role="status" className="mt-2 text-sm leading-snug text-sky-200">
-              {store && <>Ứng dụng đang phát triển <span className="text-slate-300">({store})</span></>}
+            <a href={APK_RELEASES_URL} target="_blank" rel="noopener noreferrer" className={`${utilityStyle} justify-start rounded-xl`}>
+              <Download aria-hidden="true" className="size-4" />
+              Tải ứng dụng Android (APK)
+              <span className="sr-only"> (mở trong tab mới)</span>
+            </a>
+            <p className="mt-2 text-sm leading-snug text-slate-300">
+              Mở trang phát hành và chọn tệp .apk của phiên bản mới nhất.
             </p>
           </section>
         </div>

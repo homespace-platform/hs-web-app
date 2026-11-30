@@ -1,4 +1,4 @@
-import { Bell, Building2, CalendarClock, CreditCard, FileSignature, KeyRound, MessageCircle, Newspaper, ShieldCheck } from "lucide-react";
+import { Bell, Building2, CalendarClock, CreditCard, FileSignature, KeyRound, MessageCircle, Newspaper, ShieldCheck, Tag } from "lucide-react";
 import type { NotificationCategory } from "@/types/notification.type";
 
 const icons = {
@@ -8,6 +8,7 @@ const icons = {
   LISTING: Building2,
   APPOINTMENT: CalendarClock,
   RENTAL_REQUEST: KeyRound,
+  PRICE_NEGOTIATION: Tag,
   CONTRACT: FileSignature,
   PAYMENT: CreditCard,
   CHAT: MessageCircle,

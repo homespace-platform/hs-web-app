@@ -21,7 +21,8 @@ import { useRentalRequestList } from "./useRentalRequestList";
 import { useRequestContracts } from "./useRequestContracts";
 import { useRentalHoldMinutes } from "./useRentalHoldMinutes";
 import { useRequestDecisions } from "./RentalRequestDialogs";
-import RentalRequestCard, { type RequestCardActions } from "./RentalRequestCard";
+import PriceNegotiationSection from "@/components/price-negotiation/PriceNegotiationSection";
+import RentalRequestCard,{ type RequestCardActions } from "./RentalRequestCard";
 import RentalRequestFilters from "./RentalRequestFilters";
 import RentalRequestDetailModal from "./RentalRequestDetailModal";
 import RentalPaymentModal from "./RentalPaymentModal";
@@ -276,6 +277,7 @@ function RentalRequestsManagementView({ mode }: RentalRequestsManagementProps) {
         onOpenContract={(contractId) => { closeDetail(); router.push(contractDetailPath(mode === "RECEIVED" ? "landlord" : "tenant", contractId)); }}
       />
       {decisions.dialog}
+      <PriceNegotiationSection mode={mode} />
     </div>
   );
 }

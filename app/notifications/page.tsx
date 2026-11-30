@@ -326,6 +326,12 @@ export default function NotificationsPage() {
             {tag}
           </span>
         );
+      case "PRICE_NEGOTIATION":
+        return (
+          <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-600 border border-amber-200/80 dark:bg-amber-950/40 dark:border-amber-800/60 dark:text-amber-400 shrink-0">
+            {tag}
+          </span>
+        );
       case "LISTING":
       default:
         return (

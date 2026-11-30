@@ -207,7 +207,7 @@ export default function PriceNegotiationSection({ mode, highlightId, onChanged }
     return (
       <li key={item.id} id={`negotiation-${item.id}`} aria-current={highlighted ? "true" : undefined}>
         <button type="button" aria-haspopup="dialog" onClick={() => setOpenId(item.id)}
-          className={`flex w-full items-center gap-3 rounded-xl border border-border bg-card px-3 py-2.5 text-left text-sm transition hover:border-primary/40 hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${highlighted ? "ring-2 ring-primary ring-offset-2 ring-offset-background" : ""}`}>
+          className={`flex w-full items-center gap-3 px-4 py-3 text-left text-sm transition hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${highlighted ? "bg-primary/5" : ""}`}>
           {landlord ? <UserAvatar src={item.renterAvatarUrl} name={name} fallbackText={initials(item.renterName)} /> : <ListingThumb item={item} />}
           <span className="min-w-0 flex-1">
             <span className="flex items-center gap-1 font-semibold text-foreground">
@@ -305,11 +305,11 @@ export default function PriceNegotiationSection({ mode, highlightId, onChanged }
       ) : (
         <div className="space-y-5">
           {groups.map((group) => (
-            <div key={group[0].listingId} className="space-y-2">
+            <div key={group[0].listingId} className="overflow-hidden rounded-xl border border-border bg-card">
               {landlord ? (
-                <h3 className="flex min-w-0 items-center gap-3 text-sm"><ListingThumb item={group[0]} /><ListingTitle item={group[0]} /></h3>
+                <h3 className="flex min-w-0 items-center gap-3 border-b border-border bg-muted/30 px-4 py-2.5 text-sm"><ListingThumb item={group[0]} /><span className="min-w-0 flex-1"><ListingTitle item={group[0]} /></span><span className="shrink-0 text-xs font-normal text-muted-foreground">{group.length} đề xuất</span></h3>
               ) : null}
-              <ul className="space-y-2">{group.map(row)}</ul>
+              <ul className="divide-y divide-border">{group.map(row)}</ul>
             </div>
           ))}
           {totalPages > 1 && (

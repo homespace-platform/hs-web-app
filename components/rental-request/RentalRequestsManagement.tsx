@@ -24,7 +24,6 @@ import { useRequestDecisions } from "./RentalRequestDialogs";
 import RentalRequestCard, { type RequestCardActions } from "./RentalRequestCard";
 import RentalRequestFilters from "./RentalRequestFilters";
 import RentalRequestDetailModal from "./RentalRequestDetailModal";
-import RentalRequestAiReviewModal from "./RentalRequestAiReviewModal";
 import RentalPaymentModal from "./RentalPaymentModal";
 import RentalDepositQuickViewModal from "./RentalDepositQuickViewModal";
 import RentalStartChangeQuickModal from "./RentalStartChangeQuickModal";
@@ -79,9 +78,8 @@ function RentalRequestsManagementView({ mode }: RentalRequestsManagementProps) {
   const [paymentTarget, setPaymentTarget] = useState<RentalRequestResponse | null>(null);
   const [depositQuickTarget, setDepositQuickTarget] = useState<RentalRequestResponse | null>(null);
   const [startChangeTarget, setStartChangeTarget] = useState<RentalRequestResponse | null>(null);
-  // Landlord: a listing with 2+ competing pending requests shows "Hỏi AI đánh giá".
+  // Landlord: a listing with 2+ competing pending requests shows "Hỏi AI đánh giá" (feature in development).
   const [conflicts, setConflicts] = useState<Record<string, RentalRequestConflict>>({});
-  const [reviewTarget, setReviewTarget] = useState<RentalRequestConflict | null>(null);
   useEffect(() => () => { contractCreationRequest.current?.abort(); }, []);
 
   const decisions = useRequestDecisions({
@@ -148,15 +146,6 @@ function RentalRequestsManagementView({ mode }: RentalRequestsManagementProps) {
     };
   }, [mode, requests, initialized, authenticated, userId]);
 
-  const acceptFromReview = async (requestId: string) => {
-    const local = requests.find((item) => item.id === requestId);
-    try {
-      void decisions.accept(local ?? (await rentalRequestService.getRequestById(requestId)));
-    } catch (error) {
-      toast.error(getApiErrorMessage(error, "Không mở được yêu cầu để chấp thuận. Vui lòng thử lại."));
-    }
-  };
-
   // Deadlines come from the business clock, not the browser's. The 30 s poll and rental-request notifications share
   // one bounded silent refresh (no loading flash, no duplicates). Nothing moving on this page -> no polling.
   const needsDeadlinePolling = requests.some((r) => r.status === "ACCEPTED" || r.status === "PENDING");
@@ -172,7 +161,7 @@ function RentalRequestsManagementView({ mode }: RentalRequestsManagementProps) {
     openDetail: (r) => openDetail(r.id),
     openContract: (contractId) => router.push(contractDetailPath(mode === "RECEIVED" ? "landlord" : "tenant", contractId)),
     openStartChange: setStartChangeTarget,
-    askAi: setReviewTarget,
+    askAi: () => toast.info("Tính năng đang phát triển."),
   };
 
   const HeaderIcon = mode === "RECEIVED" ? Inbox : Send;
@@ -258,16 +247,6 @@ function RentalRequestsManagementView({ mode }: RentalRequestsManagementProps) {
         onOpenDetail={() => { openDetail(depositQuickTarget.id); setDepositQuickTarget(null); }} />}
       {startChangeTarget && <RentalStartChangeQuickModal key={startChangeTarget.id} request={startChangeTarget} mode={mode}
         onClose={() => setStartChangeTarget(null)} onUpdated={fetchRequests} />}
-
-      {reviewTarget && (
-        <RentalRequestAiReviewModal
-          key={reviewTarget.listingId}
-          listingId={reviewTarget.listingId}
-          listingTitle={reviewTarget.listingTitle}
-          onClose={() => setReviewTarget(null)}
-          onAccept={(requestId) => void acceptFromReview(requestId)}
-        />
-      )}
 
       {paymentTarget && (
         <RentalPaymentModal

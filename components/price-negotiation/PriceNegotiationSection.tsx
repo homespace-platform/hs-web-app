@@ -275,7 +275,14 @@ export default function PriceNegotiationSection({ mode, highlightId, onChanged }
   };
 
   const actions = (item: Item) =>
-    item.status !== "PENDING" ? (
+    item.status === "ACCEPTED" && !landlord ? (
+      <>
+        <button type="button" onClick={() => setOpenId(null)} className={btnOutline}>Đóng</button>
+        {/* The listing already shows the agreed price; the form opens there with it. */}
+        <Link href={`${listingDetailPath(item.listingId, item.listingSlug)}?action=rental-request`}
+          className={`${btn} bg-primary text-primary-foreground hover:bg-primary/90`}>Gửi yêu cầu thuê</Link>
+      </>
+    ) : item.status !== "PENDING" ? (
       <button type="button" onClick={() => setOpenId(null)} className={btnOutline}>Đóng</button>
     ) : landlord ? (
       <>

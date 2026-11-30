@@ -254,6 +254,18 @@ export default function RentDetailView({
     });
   };
 
+  // From an accepted price proposal: ?action=rental-request opens the request form once, after the profile is known.
+  const autoRequestDone = React.useRef(false);
+  React.useEffect(() => {
+    if (autoRequestDone.current || !authenticated || !profile) return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("action") !== "rental-request") return;
+    autoRequestDone.current = true;
+    url.searchParams.delete("action");
+    window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+    if (acceptsNewRequests) startRentalRequest();
+  });
+
   const openNegotiationDialog = () => {
     if (!authenticated) {
       toast.error("Vui lòng đăng nhập để thương lượng");

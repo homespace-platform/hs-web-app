@@ -1403,12 +1403,10 @@ export default function ListingEditor({
   const basicSection = (
     <BasicInfoSection
       data={basicInfo}
-      branches={branches}
       errors={errors}
       isBranchSelected={Boolean(basicInfo.branchId)}
       isEditing={isEditMode}
       onChange={(updates) => setBasicInfo((prev) => ({ ...prev, ...updates }))}
-      onSelectBranch={handleSelectBranch}
       onRequestCategoryChange={requestCategoryChange}
     />
   );
@@ -1465,7 +1463,7 @@ export default function ListingEditor({
     />
   );
   const locationSection = (
-    <LocationSection addressMode={addressMode} savedUserAddress={savedUserAddress}
+    <LocationSection branches={branches} branchId={basicInfo.branchId} onSelectBranch={handleSelectBranch} addressMode={addressMode} savedUserAddress={savedUserAddress}
       value={selectedAddress} errors={errors} isBranchSelected={Boolean(basicInfo.branchId)}
       onAddressModeChange={setAddressMode} onChange={setSelectedAddress} />
   );

@@ -2,7 +2,7 @@ import React, { ChangeEvent } from "react";
 import Image from "next/image";
 import { ImagePlus, Video as VideoIcon, X, Lock } from "lucide-react";
 import { toast } from "sonner";
-import FormField, { inputClass, selectClass } from "./FormField";
+import FormField, { inputClass } from "./FormField";
 import FormSectionWrapper from "./FormSectionWrapper";
 import { PolicyNotice } from "@/components/common/PolicyDialog";
 import {
@@ -20,16 +20,13 @@ import type {
   FormErrors,
 } from "../types";
 
-import type { PropertyBranch } from "@/services/branch.service";
 
 interface BasicInfoSectionProps {
   data: BasicInfoData;
-  branches?: PropertyBranch[];
   errors: FormErrors;
   isBranchSelected?: boolean;
   isEditing?: boolean;
   onChange: (updates: Partial<BasicInfoData>) => void;
-  onSelectBranch?: (branchId: string) => void;
   onRequestCategoryChange: (newCategory: PropertyCategoryKey) => void;
 }
 
@@ -66,12 +63,10 @@ function readVideoDuration(file: File): Promise<number> {
 
 export default function BasicInfoSection({
   data,
-  branches,
   errors,
   isBranchSelected = false,
   isEditing = false,
   onChange,
-  onSelectBranch,
   onRequestCategoryChange,
 }: BasicInfoSectionProps) {
   async function handleImageUpload(e: ChangeEvent<HTMLInputElement>) {
@@ -146,31 +141,6 @@ export default function BasicInfoSection({
       description="Thông tin chung, hình ảnh và loại hình cho thuê."
     >
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-        {/* Chọn Chi nhánh / Tòa nhà */}
-        <FormField
-          id="field-branch"
-          label="Chi nhánh / Tòa nhà"
-          hint="Chọn chi nhánh để tự động gán thông tin."
-          className="sm:col-span-2"
-        >
-          <select
-            value={data.branchId || ""}
-            onChange={(e) => {
-              const bId = e.target.value;
-              if (onSelectBranch) onSelectBranch(bId);
-              else onChange({ branchId: bId });
-            }}
-            className={selectClass}
-          >
-            <option value="">-- Nhà cho thuê độc lập (không chọn chi nhánh) --</option>
-            {(branches || []).map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.name} {b.code ? `(${b.code})` : ""} - {b.display}
-              </option>
-            ))}
-          </select>
-        </FormField>
-
         {/* Tiêu đề tin đăng */}
         <FormField
           id="field-title"

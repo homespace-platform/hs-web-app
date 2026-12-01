@@ -182,6 +182,26 @@ const post = (body) => POST(new Request("http://localhost/api/listing-descriptio
   method: "POST", body: typeof body === "string" ? body : JSON.stringify(body),
 }));
 
+// The route asks the AI service health first; stub it so tests stay offline.
+process.env.NEXT_PUBLIC_GATEWAY_BASE_URL = "http://gateway.test";
+let aiHealth = { status: 200, body: { status: "READY" } };
+const realFetch = globalThis.fetch;
+globalThis.fetch = async (url, init) => String(url) === "http://gateway.test/api/v1/ai/health"
+  ? (aiHealth instanceof Error ? Promise.reject(aiHealth) : new Response(JSON.stringify(aiHealth.body), { status: aiHealth.status }))
+  : realFetch(url, init);
+
+test("route: AI service down or unreachable gets 503 and no description", async () => {
+  for (const health of [{ status: 503, body: {} }, { status: 200, body: { status: "STARTING" } }, new Error("offline")]) {
+    aiHealth = health;
+    delays.length = 0;
+    const response = await post(FULL.ROOM);
+    assert.equal(response.status, 503);
+    assert.match((await response.json()).message, /tự nhập mô tả/);
+    assert.deepEqual(delays, []);
+  }
+  aiHealth = { status: 200, body: { status: "READY" } };
+});
+
 test("route: returns a description after the delay", async () => {
   delays.length = 0;
   const response = await post({ ...FULL.ROOM, previousTemplateId: "ROOM-01" });

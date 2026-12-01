@@ -121,3 +121,11 @@ test("card: a rejected transfer past its deadline offers no resend button",()=>{
   const open=render({status:"ACCEPTED",initialPayment:{id:"p",type:"INITIAL",status:"REJECTED",dueAt:"2026-11-25T00:00:00Z",totalAmount:1}},"SENT");
   assert.match(open,/Gửi lại chứng từ/);
 });
+test("AI review: AI keeps its ranking, the unscored fallback lists oldest request first and undated last",()=>{
+  const {reviewRows}=load("lib/rental-request-presentation.ts");
+  const row=(id,createdAt)=>({id,facts:{createdAt}});
+  const ranking=[row("a","2026-11-03T00:00:00Z"),row("b",null),row("c","2026-11-01T00:00:00Z")];
+  assert.deepEqual(reviewRows("AI",ranking).map(r=>r.id),["a","b","c"]);
+  assert.deepEqual(reviewRows("FORMULA",ranking).map(r=>r.id),["c","a","b"]);
+  assert.deepEqual(ranking.map(r=>r.id),["a","b","c"]);
+});

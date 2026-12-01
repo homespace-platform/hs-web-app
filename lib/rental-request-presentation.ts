@@ -156,3 +156,10 @@ export function preTenancySteps(view: {
 /** Onboarding stages after which no deadline notice, cancel rule or earlier-start flow applies any more. */
 export const isClosedOnboardingStage = (stage: string) =>
   ["CANCELLATION_REFUND_PENDING", "COMPLETED", "CANCELLED_BY_SYSTEM", "CANCELLED_BY_RENTER", "CANCELLED_BY_OWNER", "EXPIRED", "REJECTED"].includes(stage);
+
+/** AI review rows in display order: AI keeps its ranking; the FORMULA fallback is unscored, so oldest request first (no date last). */
+export function reviewRows<T extends { facts: { createdAt: string | null } }>(source: "AI" | "FORMULA", ranking: T[]): T[] {
+  if (source === "AI") return ranking;
+  const at = (row: T) => Date.parse(row.facts.createdAt ?? "") || Number.MAX_VALUE; // MAX_VALUE, not Infinity: Infinity - Infinity is NaN
+  return [...ranking].sort((a, b) => at(a) - at(b));
+}

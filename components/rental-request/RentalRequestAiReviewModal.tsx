@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AlertTriangle, CheckCircle2, Sparkles, X } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Info, Scale, Sparkles, X } from "lucide-react";
 import AiMarkdownMessage from "@/components/chat/AiMarkdownMessage";
+import { reviewRows } from "@/lib/rental-request-presentation";
 import rentalRequestReviewService from "@/services/rental-request-review.service";
 import type { RentalReview, RentalReviewRow } from "@/types/rental-request.type";
 import { getApiErrorMessage } from "@/utils/apiError";
@@ -70,7 +71,8 @@ export default function RentalRequestAiReviewModal({ listingId, listingTitle, on
   }, [load]);
   useEffect(() => { const el = dialog.current; el?.showModal(); return () => el?.close(); }, []);
 
-  const byAi = review?.source === "AI";
+  // While loading/erroring keep the AI header; once FORMULA arrives the AI did not score, so show a plain comparison.
+  const byAi = review == null || review.source === "AI";
   const shown = (row: RentalReviewRow) => (byAi && row.aiScore != null ? row.aiScore : row.score);
 
   return (
@@ -83,11 +85,13 @@ export default function RentalRequestAiReviewModal({ listingId, listingTitle, on
       <header className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b bg-card p-5">
         <div className="min-w-0">
           <h2 id="ai-review-title" className="flex items-center gap-2 text-lg font-bold">
-            <Sparkles className="h-5 w-5 text-primary" />AI đánh giá yêu cầu thuê
+            {byAi
+              ? <><Sparkles className="h-5 w-5 text-primary" />AI đánh giá yêu cầu thuê</>
+              : <><Scale className="h-5 w-5 text-primary" />So sánh yêu cầu thuê</>}
           </h2>
           <p className="truncate text-xs text-muted-foreground">{listingTitle}</p>
         </div>
-        <button type="button" className={button} onClick={onClose} aria-label="Đóng đánh giá AI"><X className="h-4 w-4" /></button>
+        <button type="button" className={button} onClick={onClose} aria-label={byAi ? "Đóng đánh giá AI" : "Đóng so sánh"}><X className="h-4 w-4" /></button>
       </header>
 
       <div className="space-y-4 p-5">
@@ -96,27 +100,34 @@ export default function RentalRequestAiReviewModal({ listingId, listingTitle, on
 
         {review && (
           <>
-            <section className="space-y-2 rounded-xl border border-emerald-300 bg-emerald-50 p-4 dark:border-emerald-800 dark:bg-emerald-950/30">
+            {byAi ? <section className="space-y-2 rounded-xl border border-emerald-300 bg-emerald-50 p-4 dark:border-emerald-800 dark:bg-emerald-950/30">
               <p className="flex items-center gap-2 text-sm font-bold text-emerald-900 dark:text-emerald-200">
                 <CheckCircle2 className="h-4 w-4" />Đề xuất cho chủ nhà
               </p>
               <AiMarkdownMessage content={review.summary} />
-            </section>
+            </section> : (
+              <p className="flex items-start gap-2 rounded-xl border border-border bg-muted/40 p-4 text-sm">
+                <Info className="mt-0.5 h-4 w-4 shrink-0" />
+                AI tạm thời chưa chấm điểm được. Dưới đây là thông tin các yêu cầu để bạn tự so sánh.
+              </p>
+            )}
 
             <ol className="space-y-3">
-              {review.ranking.map((row) => (
+              {reviewRows(review.source, review.ranking).map((row) => (
                 <li key={row.requestId}
-                  className={`space-y-2 rounded-xl border p-4 text-sm ${row.rank === 1 ? "border-emerald-400" : "border-border"}`}>
+                  className={`space-y-2 rounded-xl border p-4 text-sm ${byAi && row.rank === 1 ? "border-emerald-400" : "border-border"}`}>
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="font-semibold">
-                      <span className="mr-2 inline-flex h-6 w-6 items-center justify-center rounded-full bg-primary/10 text-xs text-primary">{row.rank}</span>
+                      {byAi && <span className="mr-2 inline-flex h-6 w-6 items-center justify-center rounded-full bg-primary/10 text-xs text-primary">{row.rank}</span>}
                       {row.renterName}
                     </p>
-                    <p className="text-xs font-semibold text-muted-foreground">{shown(row)}/100</p>
+                    {byAi && <p className="text-xs font-semibold text-muted-foreground">{shown(row)}/100</p>}
                   </div>
-                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted" aria-hidden>
-                    <div className="h-full rounded-full bg-primary" style={{ width: `${Math.max(0, Math.min(100, shown(row)))}%` }} />
-                  </div>
+                  {byAi && (
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted" aria-hidden>
+                      <div className="h-full rounded-full bg-primary" style={{ width: `${Math.max(0, Math.min(100, shown(row)))}%` }} />
+                    </div>
+                  )}
                   <Facts row={row} />
                   {row.renterNote && <p className="text-xs italic text-muted-foreground">Lời nhắn: “{row.renterNote}”</p>}
                   {row.strengths.length > 0 && (
@@ -141,9 +152,8 @@ export default function RentalRequestAiReviewModal({ listingId, listingTitle, on
             <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
               <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
               {byAi
-                ? "Điểm do AI chấm theo lợi ích chủ nhà từ thời hạn, số người ở, ngày dọn vào, tiền cọc, phương tiện và lời nhắn. "
-                : "AI chưa sẵn sàng nên điểm được tính theo trọng số cố định. "}
-              Đây chỉ là gợi ý; bạn là người quyết định chấp thuận hay từ chối.
+                ? "Điểm do AI chấm theo lợi ích chủ nhà từ thời hạn, số người ở, ngày dọn vào, tiền cọc, phương tiện và lời nhắn. Đây chỉ là gợi ý; bạn là người quyết định chấp thuận hay từ chối."
+                : "Đây chỉ là thông tin để tham khảo; bạn là người quyết định chấp thuận hay từ chối."}
             </p>
           </>
         )}

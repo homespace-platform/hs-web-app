@@ -27,6 +27,7 @@ import priceNegotiationService from "@/services/price-negotiation.service";
 import RentalRequestCard,{ type RequestCardActions } from "./RentalRequestCard";
 import RentalRequestFilters from "./RentalRequestFilters";
 import RentalRequestDetailModal from "./RentalRequestDetailModal";
+import RentalRequestAiReviewModal from "./RentalRequestAiReviewModal";
 import RentalPaymentModal from "./RentalPaymentModal";
 import RentalDepositQuickViewModal from "./RentalDepositQuickViewModal";
 import RentalStartChangeQuickModal from "./RentalStartChangeQuickModal";
@@ -86,12 +87,13 @@ function RentalRequestsManagementView({ mode }: RentalRequestsManagementProps) {
   const [depositQuickTarget, setDepositQuickTarget] = useState<RentalRequestResponse | null>(null);
   const [startChangeTarget, setStartChangeTarget] = useState<RentalRequestResponse | null>(null);
   // Landlord: listings with 2+ competing pending requests are offered an AI review once per page visit, not per poll.
-  const reviewPrompt = useActionDialog();
+  const { confirm: confirmReview, dialog: reviewPromptDialog } = useActionDialog();
   const reviewPrompted = useRef(false);
+  const [reviewTarget, setReviewTarget] = useState<RentalRequestConflict | null>(null);
   const offerReview = useCallback(async (rows: RentalRequestConflict[]) => {
     if (reviewPrompted.current || rows.length === 0) return;
     reviewPrompted.current = true;
-    const wanted = await reviewPrompt.confirm({
+    const wanted = await confirmReview({
       title: "Có nhiều người cùng xin thuê một phòng",
       description: <>
         <ul className="list-disc space-y-1 pl-5">
@@ -101,8 +103,17 @@ function RentalRequestsManagementView({ mode }: RentalRequestsManagementProps) {
       </>,
       confirmLabel: "Nhờ AI đánh giá", cancelLabel: "Để sau",
     });
-    if (wanted) toast.info("Tính năng đang phát triển.");
-  }, [reviewPrompt.confirm]);
+    // shortcut: with several competing listings only the first is reviewed; add a listing picker if that becomes common.
+    if (wanted) setReviewTarget(rows[0]);
+  }, [confirmReview]);
+  const acceptFromReview = async (requestId: string) => {
+    const local = requests.find((item) => item.id === requestId);
+    try {
+      void decisions.accept(local ?? (await rentalRequestService.getRequestById(requestId)));
+    } catch (error) {
+      toast.error(getApiErrorMessage(error, "Không mở được yêu cầu để chấp thuận. Vui lòng thử lại."));
+    }
+  };
   useEffect(() => () => { contractCreationRequest.current?.abort(); }, []);
 
   const decisions = useRequestDecisions({
@@ -341,7 +352,12 @@ function RentalRequestsManagementView({ mode }: RentalRequestsManagementProps) {
         onOpenContract={(contractId) => { closeDetail(); router.push(contractDetailPath(mode === "RECEIVED" ? "landlord" : "tenant", contractId)); }}
       />
       {decisions.dialog}
-      {reviewPrompt.dialog}
+      {reviewPromptDialog}
+      {reviewTarget && (
+        <RentalRequestAiReviewModal key={reviewTarget.listingId} listingId={reviewTarget.listingId}
+          listingTitle={reviewTarget.listingTitle} onClose={() => setReviewTarget(null)}
+          onAccept={(requestId) => void acceptFromReview(requestId)} />
+      )}
     </div>
   );
 }

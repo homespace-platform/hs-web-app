@@ -420,7 +420,7 @@ function resourceFixture(detail = false, authOverrides = {}, conflictRows = []) 
   // The list state now lives in its own hook: load the real one against the same service mock.
   mocks['./useRentalRequestList'] = load('components/rental-request/useRentalRequestList.ts', { react: runtime.hooks, sonner: { toast: { error() {} } },
     '@/services/rental-request.service': mocks['@/services/rental-request.service'], '@/types/rental-request.type': {} }, { ...timers.globals, document });
-  for (const name of ['./RentalRequestDetailModal', './RentalContractFallbackButton',
+  for (const name of ['./RentalRequestDetailModal', './RentalRequestAiReviewModal', './RentalContractFallbackButton',
     './RentalPaymentModal', './RentalDepositQuickViewModal', './RentalStartChangeQuickModal',
     '@/components/contract/AgreementDocumentActions', './RentalOnboardingPanel', './EndOfPeriodCharges']) mocks[name] = nullComponent;
   // Keep the actual component hooks and network callbacks; replace only the markup/action tail with state observables.

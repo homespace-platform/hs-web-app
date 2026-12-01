@@ -15,6 +15,7 @@ import { contractDetailPath } from "@/lib/contract-routes";
 import { createRentalContractFallback } from "@/lib/rental-contract-fallback";
 import { getApiErrorMessage } from "@/utils/apiError";
 import type { RentalRequestConflict, RentalRequestResponse } from "@/types/rental-request.type";
+import { useActionDialog } from "@/components/common/ActionDialog";
 import { useRentalRequestDeepLink } from "./useRentalRequestDeepLink";
 import { useRentalRequestSync } from "./useRentalRequestSync";
 import { useRentalRequestList } from "./useRentalRequestList";
@@ -84,8 +85,24 @@ function RentalRequestsManagementView({ mode }: RentalRequestsManagementProps) {
   const [paymentTarget, setPaymentTarget] = useState<RentalRequestResponse | null>(null);
   const [depositQuickTarget, setDepositQuickTarget] = useState<RentalRequestResponse | null>(null);
   const [startChangeTarget, setStartChangeTarget] = useState<RentalRequestResponse | null>(null);
-  // Landlord: a listing with 2+ competing pending requests shows "Hỏi AI đánh giá" (feature in development).
-  const [conflicts, setConflicts] = useState<Record<string, RentalRequestConflict>>({});
+  // Landlord: listings with 2+ competing pending requests are offered an AI review once per page visit, not per poll.
+  const reviewPrompt = useActionDialog();
+  const reviewPrompted = useRef(false);
+  const offerReview = useCallback(async (rows: RentalRequestConflict[]) => {
+    if (reviewPrompted.current || rows.length === 0) return;
+    reviewPrompted.current = true;
+    const wanted = await reviewPrompt.confirm({
+      title: "Có nhiều người cùng xin thuê một phòng",
+      description: <>
+        <ul className="list-disc space-y-1 pl-5">
+          {rows.map((row) => <li key={row.listingId}><span className="font-semibold text-foreground">{row.listingTitle}</span>: {row.pendingCount} yêu cầu đang chờ duyệt</li>)}
+        </ul>
+        <p className="mt-2">Bạn có muốn AI đánh giá giúp chọn người phù hợp?</p>
+      </>,
+      confirmLabel: "Nhờ AI đánh giá", cancelLabel: "Để sau",
+    });
+    if (wanted) toast.info("Tính năng đang phát triển.");
+  }, [reviewPrompt.confirm]);
   useEffect(() => () => { contractCreationRequest.current?.abort(); }, []);
 
   const decisions = useRequestDecisions({
@@ -132,7 +149,7 @@ function RentalRequestsManagementView({ mode }: RentalRequestsManagementProps) {
     rentalRequestService
       .getOwnerConflicts()
       .then((rows) => {
-        if (active) setConflicts(Object.fromEntries(rows.map((row) => [row.listingId, row])));
+        if (active) void offerReview(rows);
       })
       .catch(() => {
         if (!active) return;
@@ -141,16 +158,15 @@ function RentalRequestsManagementView({ mode }: RentalRequestsManagementProps) {
         for (const item of requests) {
           if (item.status === "PENDING") groups.set(item.listingId, [...(groups.get(item.listingId) ?? []), item]);
         }
-        setConflicts(Object.fromEntries(
-          [...groups].filter(([, rows]) => rows.length >= 2).map(([listingId, rows]) => [listingId, {
-            listingId, listingTitle: rows[0].listingTitle, listingAddress: rows[0].listingAddress,
-            pendingCount: rows.length, requestIds: rows.map((row) => row.id),
-          }])));
+        void offerReview([...groups].filter(([, rows]) => rows.length >= 2).map(([listingId, rows]) => ({
+          listingId, listingTitle: rows[0].listingTitle, listingAddress: rows[0].listingAddress,
+          pendingCount: rows.length, requestIds: rows.map((row) => row.id),
+        })));
       });
     return () => {
       active = false;
     };
-  }, [mode, requests, initialized, authenticated, userId]);
+  }, [mode, requests, initialized, authenticated, userId, offerReview]);
 
   // Deadlines come from the business clock, not the browser's. The 30 s poll and rental-request notifications share
   // one bounded silent refresh (no loading flash, no duplicates). Nothing moving on this page -> no polling.
@@ -167,7 +183,6 @@ function RentalRequestsManagementView({ mode }: RentalRequestsManagementProps) {
     openDetail: (r) => openDetail(r.id),
     openContract: (contractId) => router.push(contractDetailPath(mode === "RECEIVED" ? "landlord" : "tenant", contractId)),
     openStartChange: setStartChangeTarget,
-    askAi: () => toast.info("Tính năng đang phát triển."),
   };
 
   // Badge: landlord = proposals waiting for an answer, renter = proposals sent and still pending.
@@ -267,7 +282,7 @@ function RentalRequestsManagementView({ mode }: RentalRequestsManagementProps) {
             <RentalRequestCard
               key={req.id} req={req} mode={mode}
               contract={contractsByRequest[req.id]} agreement={agreementsByRequest[req.id]}
-              holdLabel={holdLabel} conflict={conflicts[req.listingId]}
+              holdLabel={holdLabel}
               busy={decisions.processing} creatingContract={creatingContractFor === req.id}
               canManage={manageGate.allowed} manageTitle={manageGate.title}
               canManageContract={contractGate.allowed && creatingContractFor === null}
@@ -326,6 +341,7 @@ function RentalRequestsManagementView({ mode }: RentalRequestsManagementProps) {
         onOpenContract={(contractId) => { closeDetail(); router.push(contractDetailPath(mode === "RECEIVED" ? "landlord" : "tenant", contractId)); }}
       />
       {decisions.dialog}
+      {reviewPrompt.dialog}
     </div>
   );
 }

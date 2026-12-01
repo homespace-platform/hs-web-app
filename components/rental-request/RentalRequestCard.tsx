@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { format, formatDistanceToNow } from "date-fns";
 import { vi } from "date-fns/locale";
-import { CheckCircle2, CreditCard, FileText, Home, Mail, Phone, Sparkles, User } from "lucide-react";
+import { CheckCircle2, CreditCard, FileText, Home, Mail, Phone, User } from "lucide-react";
 import AgreementDocumentActions from "@/components/contract/AgreementDocumentActions";
 import { PolicyNotice } from "@/components/common/PolicyDialog";
 import { listingDetailPath } from "@/lib/listing-detail-access";
@@ -14,7 +14,7 @@ import { useNowMs } from "@/hooks/useNowMs";
 import { presentRentalRequest, primaryCardAction, transferWindowClosed } from "@/lib/rental-request-presentation";
 import { toneClasses } from "@/lib/rental-labels";
 import type { ContractResponse } from "@/types/contract.type";
-import type { RentalRequestConflict, RentalRequestResponse } from "@/types/rental-request.type";
+import type { RentalRequestResponse } from "@/types/rental-request.type";
 import { formatVND } from "./rental-request.helper";
 import RentalContractFallbackButton from "./RentalContractFallbackButton";
 import { RentalReceiptNotice } from "./RentalDepositQuickViewModal";
@@ -30,7 +30,6 @@ export interface RequestCardActions {
   openDetail: (r: RentalRequestResponse) => void;
   openContract: (contractId: string) => void;
   openStartChange: (r: RentalRequestResponse) => void;
-  askAi: (conflict: RentalRequestConflict) => void;
 }
 
 const btnPrimary = "inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-sm transition hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none";
@@ -44,9 +43,9 @@ function Fact({ label, value }: { label: string; value: string }) {
 }
 
 /** One request. Status pill, key facts, ONE primary action (decided by presentation.ts) and a secondary "Xem chi tiết". */
-export default function RentalRequestCard({ req, mode, contract, agreement, holdLabel, conflict, busy, creatingContract, canManage, manageTitle, canManageContract, actions }: {
+export default function RentalRequestCard({ req, mode, contract, agreement, holdLabel, busy, creatingContract, canManage, manageTitle, canManageContract, actions }: {
   req: RentalRequestResponse; mode: "RECEIVED" | "SENT"; contract?: ContractResponse | null; agreement?: ContractResponse | null;
-  holdLabel: string | null; conflict?: RentalRequestConflict; busy: boolean; creatingContract: boolean;
+  holdLabel: string | null; busy: boolean; creatingContract: boolean;
   canManage: boolean; manageTitle?: string; canManageContract: boolean; actions: RequestCardActions;
 }) {
   const role = mode === "RECEIVED" ? "LANDLORD" : "TENANT";
@@ -134,11 +133,6 @@ export default function RentalRequestCard({ req, mode, contract, agreement, hold
         </div>
         <div className="flex flex-wrap items-center gap-1 text-sm">
           <Link href={listingDetailPath(req.listingId)} className={btnLink}>Xem bài đăng</Link>
-          {mode === "RECEIVED" && req.status === "PENDING" && conflict && (
-            <button type="button" className={`${btnLink} text-violet-700 dark:text-violet-300`} onClick={() => actions.askAi(conflict)} title={`Phòng này có ${conflict.pendingCount} yêu cầu đang chờ duyệt`}>
-              <Sparkles className="h-4 w-4" aria-hidden="true" />Hỏi AI đánh giá ({conflict.pendingCount} yêu cầu)
-            </button>
-          )}
           {mode === "SENT" && req.status === "ACCEPTED" && !req.cancellationRefundPending && !req.latestStartChange && req.initialPayment?.status === "CONFIRMED" && (
             <button type="button" className={btnLink} onClick={() => actions.openStartChange(req)}>Đề nghị bắt đầu thuê sớm</button>
           )}

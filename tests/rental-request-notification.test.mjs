@@ -388,7 +388,8 @@ test('onboarding shares in-flight POST across polling/realtime and preserves typ
   f.runtime.unmount(); assert.equal(f.timers.size, 0);
 });
 
-function resourceFixture(detail = false, authOverrides = {}) {
+function resourceFixture(detail = false, authOverrides = {}, conflictRows = []) {
+  const prompts = [];
   const runtime = hookRuntime(), timers = clock(), notifications = service(), requests = [];
   const auth = { initialized: true, authenticated: true, userId: 'owner', login() {}, ...authOverrides };
   let conflicts = 0;
@@ -397,9 +398,9 @@ function resourceFixture(detail = false, authOverrides = {}) {
     '@/services/notification.service': notifications.notificationService }, { ...timers.globals, document });
   const request = () => { const call = deferred(); requests.push(call); return call.promise; };
   const mocks = { react: runtime.hooks, 'next/image': nullComponent, 'next/link': Link, 'lucide-react': icons,
-    'next/navigation': { useRouter: () => ({ push() {} }) }, sonner: { toast: { error() {} } },
+    'next/navigation': { useRouter: () => ({ push() {}, replace() {} }), usePathname: () => '/dashboard/rental-requests', useSearchParams: () => new URLSearchParams() }, sonner: { toast: { error() {} } },
     '@/hooks/usePermission': { useFeatureGate: () => ({ allowed: true, title: undefined, guard: () => true }), usePermission: () => true }, '@/lib/permissions': { PERMISSIONS: new Proxy({}, { get: (_, key) => key }) }, '@/features/auth/useAuth': { useAuth: () => auth },
-    '@/services/rental-request.service': { getOwnerRequests: request, getRequestById: request, getOwnerConflicts: async () => { conflicts++; return []; } },
+    '@/services/rental-request.service': { getOwnerRequests: request, getRequestById: request, getOwnerConflicts: async () => { conflicts++; return conflictRows; } },
     './useRentalRequestSync': sync, './useRentalRequestDeepLink': { useRentalRequestDeepLink: () => () => {} },
     '@/services/contract.service': { contractService: {} }, '@/services/rental-onboarding.service': {},
     '@/services/payment-request.service': {}, '@/services/storage.service': {},
@@ -412,6 +413,8 @@ function resourceFixture(detail = false, authOverrides = {}) {
     '@/lib/rental-request-presentation': { presentRentalRequest: () => ({}), transferWindowClosed: () => false }, '@/hooks/useNowMs': { useNowMs: () => 0 }, './ModalShell': { default: nullComponent },
     './useRequestContracts': { useRequestContracts: () => ({ contractsByRequest: {}, agreementsByRequest: {}, rememberContract() {} }) },
     './useRentalHoldMinutes': { useRentalHoldMinutes: () => null }, './RentalRequestDialogs': { useRequestDecisions: () => ({}) },
+    // Stable like the real hook (useCallback), so the conflicts effect does not re-run on each render.
+    '@/components/common/ActionDialog': { useActionDialog: ((dialog) => () => dialog)({ confirm: async (opts) => { prompts.push(opts); return false; }, dialog: null }) },
     './RentalRequestCard': { default: nullComponent }, './RentalRequestFilters': { default: nullComponent },
     '@/types/rental-request.type': {} };
   // The list state now lives in its own hook: load the real one against the same service mock.
@@ -427,7 +430,7 @@ function resourceFixture(detail = false, authOverrides = {}) {
   const exports = load(`components/rental-request/${detail ? 'RentalRequestDetailModal' : 'RentalRequestsManagement'}.tsx`, mocks,
     { ...timers.globals, document, window: timers.globals }, '', transform);
   runtime.mount(detail ? exports.default : exports.View, detail ? { requestId: REQUEST, isOpen: true, mode: 'RECEIVED' } : { mode: 'RECEIVED' });
-  return { runtime, timers, requests, auth, get conflicts() { return conflicts; }, notifications: notifications.notificationService };
+  return { runtime, timers, requests, auth, get conflicts() { return conflicts; }, prompts, notifications: notifications.notificationService };
 }
 
 test('newer silent list result cannot be overwritten by a slow foreground result and spinner still clears', async () => {
@@ -448,6 +451,20 @@ test('newer rental detail survives a slow initial response and silent refresh do
   assert.equal(f.runtime.tree.detail.title, 'fresh'); assert.equal(f.runtime.tree.loading, false);
   f.notifications.notifyRentalRequestChanged(REQUEST); await f.timers.advance(250);
   assert.equal(f.runtime.tree.loading, false); assert.equal(f.runtime.tree.detail.title, 'fresh'); f.runtime.unmount();
+});
+
+test('landlord is offered an AI review once per visit when a listing has competing requests, not on every refresh', async () => {
+  const row = { listingId: 'l1', listingTitle: 'Phòng A', listingAddress: null, pendingCount: 2, requestIds: ['a', 'b'] };
+  const f = resourceFixture(false, {}, [row]); await f.runtime.settle();
+  assert.equal(f.prompts.length, 1); assert.equal(f.prompts[0].confirmLabel, 'Nhờ AI đánh giá');
+  f.requests[0].resolve({ result: [], totalElements: 0, totalPages: 0 }); await f.runtime.settle();
+  f.notifications.notifyRentalRequestChanged(REQUEST); await f.timers.advance(250);
+  f.requests.at(-1).resolve({ result: [{ id: 'r2', listingId: 'l1', status: 'PENDING' }], totalElements: 1, totalPages: 1 }); await f.runtime.settle();
+  assert.ok(f.conflicts >= 2); assert.equal(f.prompts.length, 1); f.runtime.unmount();
+});
+
+test('no AI review prompt when no listing has competing requests', async () => {
+  const f = resourceFixture(); await f.runtime.settle(); assert.equal(f.prompts.length, 0); f.runtime.unmount();
 });
 
 test('rental management does no list/conflict API calls until auth has initialized and a user is verified', async () => {

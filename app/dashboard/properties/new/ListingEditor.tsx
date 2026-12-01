@@ -1,6 +1,7 @@
 "use client";
 
-import { PolicyNotice } from "@/components/common/PolicyDialog";
+import { PolicyDialog, PolicyNotice } from "@/components/common/PolicyDialog";
+import listingPrecheckService, { precheckBlockReasons, toPrecheckRequest } from "@/services/listing-precheck.service";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import axios from "axios";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -54,6 +55,7 @@ import FormActions, { WizardActions } from "./components/FormActions";
 import ListingWizardStepper from "./ListingWizardStepper";
 import EditSectionNav from "./EditSectionNav";
 import { scrollToFirstInvalid } from "./utils/scrollToFirstInvalid";
+import { findInappropriateFields } from "@/lib/inappropriate-words";
 import CategoryChangeConfirmModal from "./components/CategoryChangeConfirmModal";
 
 import {
@@ -965,17 +967,71 @@ export default function ListingEditor({
     goToStep(currentStep + 1);
   }
 
+  // UX-only pre-check; the AI moderation on the server stays the authority.
+  function validateLanguage(): boolean {
+    const fields = [
+      { label: "Tiêu đề", id: "field-title", text: basicInfo.title },
+      { label: "Mô tả", id: "field-description", text: basicInfo.description },
+      ...(basicInfo.category === "apartment"
+        ? [
+            { label: "Tên dự án", id: "field-project-name", text: apartmentDetails.projectName },
+            { label: "Tòa / Block", id: "field-building-block", text: apartmentDetails.buildingBlock },
+            { label: "Mã căn", id: "field-unit-number", text: apartmentDetails.unitNumber },
+            { label: "View căn hộ", id: "field-view", text: apartmentDetails.view },
+          ]
+        : []),
+      ...(basicInfo.category === "room" ? [{ label: "Mã căn", id: "field-room-code", text: roomDetails.roomCode }] : []),
+      ...furnishingAssets.map((a) => ({ label: "Tài sản bàn giao", id: "field-furnishing-assets", text: `${a.assetName} ${a.conditionNote ?? ""}` })),
+      ...selectedAmenities.map((text) => ({ label: "Tiện ích khác", id: "section-amenities", text })),
+      ...monthlyExpenses.customFees.map((f) => ({ label: "Khoản phí khác", id: "section-monthly-expenses", text: f.name })),
+      ...listingPolicies.map((p) => ({ label: "Nội quy & chính sách", id: "section-policies", text: `${p.value} ${p.note ?? ""}` })),
+    ];
+    const labels = findInappropriateFields(fields);
+    if (!labels.length) return true;
+    toast.error(`Ngôn từ không phù hợp ở: ${labels.join(", ")}. Vui lòng sửa trước khi gửi duyệt.`);
+    scrollToFirstInvalid(fields.filter((f) => labels.includes(f.label)).map((f) => f.id));
+    return false;
+  }
+
+  const [aiChecking, setAiChecking] = useState(false);
+  const [precheckReasons, setPrecheckReasons] = useState<string[] | null>(null);
+
+  // AI gate for "Gửi duyệt": only a MANUAL verdict stops the submit; any AI failure lets it continue.
+  async function passesAiPrecheck(): Promise<boolean> {
+    setIsSubmitting(true);
+    setSubmittingAction("SUBMIT_FOR_REVIEW");
+    setAiChecking(true);
+    let reasons: string[] | null = null;
+    try {
+      const payload = buildCreateListingPayload(buildParams("SUBMIT_FOR_REVIEW", []));
+      const wardId = addressMode === "saved" ? savedUserAddress?.wardId : selectedAddress?.wardId;
+      const body = toPrecheckRequest(payload, { wardId, imageCount: basicInfo.images.length, policyDefinitions: listingOptions.policies ?? [] });
+      reasons = precheckBlockReasons(await listingPrecheckService.precheck(body));
+    } catch (error) {
+      console.warn("AI precheck unavailable, continuing submit:", error);
+    } finally {
+      setIsSubmitting(false);
+      setSubmittingAction(null);
+      setAiChecking(false);
+    }
+    if (!reasons) return true;
+    toast.error("Tin chưa phù hợp để gửi duyệt.");
+    setPrecheckReasons(reasons);
+    return false;
+  }
+
   // Edit mode keeps a confirmation before the update is sent.
   async function handleEditSubmitClick() {
     if (isSubmitting) return;
-    if (!validateFields() || !validatePolicies("SUBMIT_FOR_REVIEW")) return;
+    if (!validateFields() || !validatePolicies("SUBMIT_FOR_REVIEW") || !validateLanguage()) return;
+    if (!(await passesAiPrecheck())) return;
     const confirmed = await confirm({
       title: "Xác nhận gửi?",
       description: "Đây là nội dung sau khi chỉnh sửa; thay đổi chỉ có hiệu lực sau khi bạn lưu.",
       confirmLabel: "Xác nhận gửi",
       cancelLabel: "Quay lại chỉnh sửa",
     });
-    if (confirmed) await handleSaveListing("SUBMIT_FOR_REVIEW");
+    if (confirmed) await handleSaveListing("SUBMIT_FOR_REVIEW", { prechecked: true });
   }
 
   // First step with an error; wizard steps up to it are reachable from the stepper.
@@ -1085,7 +1141,7 @@ export default function ListingEditor({
 
   async function handleSaveListing(
     action: ListingSubmissionAction,
-    options?: { redirectTo?: string },
+    options?: { redirectTo?: string; prechecked?: boolean },
   ) {
     if (isSubmitting) return;
     if (isEditMode && !editId) {
@@ -1104,10 +1160,12 @@ export default function ListingEditor({
 
     if (!validateFields()) return;
     if (!validatePolicies(action)) return;
+    if (action === "SUBMIT_FOR_REVIEW" && !validateLanguage()) return;
     if (roomLink && basicInfo.branchId !== roomLink.branchId) {
       toast.error("Chưa áp dụng được chi nhánh của phòng. Vui lòng chọn lại chi nhánh hoặc bỏ gắn phòng.");
       return;
     }
+    if (action === "SUBMIT_FOR_REVIEW" && !options?.prechecked && !(await passesAiPrecheck())) return;
     generationRef.current?.abort(); // a late generated text must not appear after the payload is taken
 
     try {
@@ -1614,6 +1672,7 @@ export default function ListingEditor({
             onSubmitForReview={handleEditSubmitClick}
             isSubmitting={isSubmitting}
             submittingAction={submittingAction}
+            aiChecking={aiChecking}
             isEditing
             requiresEditReview={loadedPendingEdit || ["PUBLISHED", "RESERVED", "RENTED", "HIDDEN", "EXPIRED"].includes(String(loadedListingStatus))}
           />
@@ -1627,6 +1686,7 @@ export default function ListingEditor({
             onSubmitForReview={() => handleSaveListing("SUBMIT_FOR_REVIEW")}
             isSubmitting={isSubmitting}
             submittingAction={submittingAction}
+            aiChecking={aiChecking}
           />
         )}
       </form>
@@ -1648,6 +1708,13 @@ export default function ListingEditor({
       />
 
       {actionDialog}
+
+      <PolicyDialog open={precheckReasons !== null} onClose={() => setPrecheckReasons(null)} title="Tin chưa phù hợp để gửi duyệt">
+        <ul className="list-disc space-y-1.5 pl-5 text-sm">
+          {precheckReasons?.map((reason, i) => <li key={i}>{reason}</li>)}
+        </ul>
+        <p className="mt-3 text-sm font-medium">Vui lòng sửa các điểm trên rồi gửi lại.</p>
+      </PolicyDialog>
 
       {/* Confirmation Modal when switching categories */}
       <CategoryChangeConfirmModal

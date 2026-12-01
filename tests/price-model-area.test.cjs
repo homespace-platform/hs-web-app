@@ -86,10 +86,10 @@ test("search from this range: the rent list filters that reproduce what was pric
   // a room has no bedroom/bathroom filter
   const room = m.rentSearchFor("ROOM", 5_000_000, 6_000_000, { areaM2: 25, bedroomCount: null, bathroomCount: null, furnishingStatus: "BASIC" });
   assert.equal(m.rentSearchQuery(room), "category=room&minPrice=5&maxPrice=6&areaRange=under_30");
-  // 3+ rooms collapse to "3", zero rooms is "no filter", prices stay inside the slider's 0-100
+  // 3+ rooms collapse to "3", zero rooms is "no filter", prices stay inside the slider's 0-50
   const big = m.rentSearchFor("HOUSE", 400_000, 120_000_000, { areaM2: 325, bedroomCount: 5, bathroomCount: 0, furnishingStatus: "BASIC" });
-  assert.deepEqual(big, { category: "house", minPrice: 0, maxPrice: 100, areaRange: "over_250", beds: "3", baths: undefined });
-  assert.equal(m.rentSearchQuery(big), "category=house&minPrice=0&maxPrice=100&areaRange=over_250&beds=3");
+  assert.deepEqual(big, { category: "house", minPrice: 0, maxPrice: 50, areaRange: "over_250", beds: "3", baths: undefined });
+  assert.equal(m.rentSearchQuery(big), "category=house&minPrice=0&maxPrice=50&areaRange=over_250&beds=3");
   // area buckets: a value on a boundary belongs to the upper bucket
   for (const [area, id] of [[29.9, "under_30"], [30, "30_50"], [49.9, "30_50"], [50, "50_80"], [80, "80_100"], [100, "100_150"], [250, "over_250"]]) assert.equal(m.areaRangeId(area), id, String(area));
 });

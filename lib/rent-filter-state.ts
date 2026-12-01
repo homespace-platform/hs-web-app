@@ -1,7 +1,11 @@
 import type { FilterState } from "@/components/rent/RentFilterSidebar";
 
+/** Price slider top in millions VND/month; the top value means "no upper bound". Same as mobile MAX_PRICE. */
+export const MAX_PRICE = 50;
+export const PRICE_PRESETS = [0, 3, 5, 10, 20, 30, 50];
+
 export const DEFAULT_RENT_FILTER: FilterState = {
-  category: "all", minPrice: 0, maxPrice: 100, areaRange: "all", wardId: "", beds: "all", baths: "all",
+  category: "all", minPrice: 0, maxPrice: MAX_PRICE, areaRange: "all", wardId: "", beds: "all", baths: "all",
   furnishingStatus: "all", direction: "all", balconyDirection: "all", restroomType: "all", kitchenType: "all",
   accessType: "all", legalStatus: "all", hasMezzanine: false, hasRooftop: false, hasGarage: false,
   tab: "all", hasVideoOnly: false, sortBy: "newest", viewMode: "grid", searchQuery: "",
@@ -41,11 +45,11 @@ export function readRentState(search: string) {
     if (value === null) continue;
     if (key === "searchQuery") filter.searchQuery = value.slice(0, 255).trim();
     else if (key === "minPrice" || key === "maxPrice") {
-      const number = Number(value); if (value.trim() && Number.isFinite(number) && number >= 0 && number <= 100) filter[key] = number;
+      const number = Number(value); if (value.trim() && Number.isFinite(number) && number >= 0 && number <= MAX_PRICE) filter[key] = number;
     } else if (typeof filter[key] === "boolean") Object.assign(filter, { [key]: value === "true" });
     else if ((allowed[key] ?? (key === "balconyDirection" ? allowed.direction : []) ?? []).includes(value)) Object.assign(filter, { [key]: value });
   }
-  if (filter.minPrice > filter.maxPrice) { filter.minPrice = 0; filter.maxPrice = 100; }
+  if (filter.minPrice > filter.maxPrice) { filter.minPrice = 0; filter.maxPrice = MAX_PRICE; }
   const rawPage = Number(params.get("page") ?? 1);
   return { legacy: legacyLocationFromSearch(search), filter, page: Number.isSafeInteger(rawPage) && rawPage > 0 ? rawPage : 1 };
 }

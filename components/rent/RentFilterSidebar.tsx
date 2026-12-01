@@ -18,6 +18,7 @@ import {
   FileText,
 } from "lucide-react";
 import { Slider } from "@/components/ui/slider";
+import { MAX_PRICE, PRICE_PRESETS } from "@/lib/rent-filter-state";
 import { Button } from "@/components/ui/button";
 
 export interface FilterState {
@@ -130,7 +131,6 @@ const LEGAL_ITEMS = [
   { id: "PENDING", label: "Đang chờ cấp sổ" },
 ];
 
-const PRICE_PRESETS = [0, 5, 10, 20, 40, 70, 100];
 
 export default function RentFilterSidebar({
   filter,
@@ -201,7 +201,7 @@ export default function RentFilterSidebar({
   // Calculate active draft filters count for badge
   let activeFilterCount = 0;
   if (draft.category !== "all") activeFilterCount++;
-  if (draft.minPrice > 0 || draft.maxPrice < 100) activeFilterCount++;
+  if (draft.minPrice > 0 || draft.maxPrice < MAX_PRICE) activeFilterCount++;
   if (draft.areaRange !== "all") activeFilterCount++;
   if (draft.beds !== "all") activeFilterCount++;
   if (draft.baths !== "all") activeFilterCount++;
@@ -288,7 +288,7 @@ export default function RentFilterSidebar({
                   value={draft.minPrice === 0 ? "" : draft.minPrice}
                   onChange={(e) => {
                     const val = e.target.value === "" ? 0 : Number(e.target.value);
-                    if (val >= 0 && val <= 100) {
+                    if (val >= 0 && val <= MAX_PRICE) {
                       setDraft((prev) => ({ ...prev, minPrice: val }));
                     }
                   }}
@@ -309,15 +309,15 @@ export default function RentFilterSidebar({
                 <input
                   type="number"
                   min={draft.minPrice}
-                  max={100}
-                  value={draft.maxPrice >= 100 ? "" : draft.maxPrice}
+                  max={MAX_PRICE}
+                  value={draft.maxPrice >= MAX_PRICE ? "" : draft.maxPrice}
                   onChange={(e) => {
-                    const val = e.target.value === "" ? 100 : Number(e.target.value);
-                    if (val >= 0 && val <= 100) {
+                    const val = e.target.value === "" ? MAX_PRICE : Number(e.target.value);
+                    if (val >= 0 && val <= MAX_PRICE) {
                       setDraft((prev) => ({ ...prev, maxPrice: val }));
                     }
                   }}
-                  placeholder="100+"
+                  placeholder={`${MAX_PRICE}+`}
                   className="w-10 text-center font-heading font-extrabold text-sm sm:text-base text-primary bg-transparent focus:outline-none placeholder:text-primary/40 no-spinner"
                 />
                 <span className="font-heading font-bold text-xs sm:text-sm text-primary">
@@ -331,7 +331,7 @@ export default function RentFilterSidebar({
             <Slider
               value={[draft.minPrice, draft.maxPrice]}
               min={0}
-              max={100}
+              max={MAX_PRICE}
               step={1}
               onValueChange={handleSliderChange}
               className="my-3"
@@ -349,7 +349,7 @@ export default function RentFilterSidebar({
                   }}
                   className="hover:text-primary cursor-pointer transition-colors"
                 >
-                  {p === 0 ? "0" : p >= 100 ? "100 tr" : `${p} tr`}
+                  {p === 0 ? "0" : p >= MAX_PRICE ? `${MAX_PRICE}+ tr` : `${p} tr`}
                 </span>
               ))}
             </div>

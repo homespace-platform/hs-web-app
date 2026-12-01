@@ -12,7 +12,7 @@ import { RentPropertyItem } from "@/types/rent.type";
 import listingLocationService from "@/services/listing-location.service";
 import listingService from "@/services/listing.service";
 import { toRentProperty } from "@/lib/listing-to-rent-property";
-import { DEFAULT_RENT_FILTER, stripLegacyLocation, writeRentState } from "@/lib/rent-filter-state";
+import { DEFAULT_RENT_FILTER, MAX_PRICE, stripLegacyLocation, writeRentState } from "@/lib/rent-filter-state";
 import { useRentUrlState, updateRentQuery } from "@/hooks/useRentUrlState";
 import type { PublicListingQueryParams } from "@/types/listing.type";
 import type { ListingCategory } from "@/types/listing.type";
@@ -124,7 +124,7 @@ export default function RentPage() {
 
         // Map price (in millions -> VND)
         const priceMin = filter.minPrice > 0 ? filter.minPrice * 1_000_000 : undefined;
-        const priceMax = filter.maxPrice < 100 ? filter.maxPrice * 1_000_000 : undefined;
+        const priceMax = filter.maxPrice < MAX_PRICE ? filter.maxPrice * 1_000_000 : undefined;
 
         // Map area range
         let areaMin: number | undefined = undefined;

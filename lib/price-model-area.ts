@@ -111,7 +111,7 @@ export function areaRangeId(areaM2: number): string {
 export function rentSearchFor(category: Category, low: number, high: number, form: AreaForm): RentSearch {
   const search: RentSearch = {
     category: category.toLowerCase() as RentSearch["category"],
-    minPrice: Math.max(0, Math.floor(low / 1e6)), maxPrice: Math.min(100, Math.ceil(high / 1e6)), areaRange: areaRangeId(form.areaM2),
+    minPrice: Math.max(0, Math.floor(low / 1e6)), maxPrice: Math.min(50, Math.ceil(high / 1e6)) /* rent slider MAX_PRICE */, areaRange: areaRangeId(form.areaM2),
   };
   const rooms = (n: number | null) => (n !== null && n >= 1 ? String(Math.min(3, n)) : undefined); // the list offers 1, 2 and 3+
   if (category !== "ROOM") {

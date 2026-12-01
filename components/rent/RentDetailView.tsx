@@ -729,7 +729,7 @@ export default function RentDetailView({
               {sidebarActions}
 
               <div className="pt-2 space-y-2">
-                {String(property.status || "").trim().toUpperCase() !== "RENTED_EXTERNALLY" &&
+                {!["RENTED_EXTERNALLY", "RESERVED"].includes(String(property.status || "").trim().toUpperCase()) &&
                   String(property.status || "").trim().toUpperCase() !== "VIOLATION" && (
                   <Link
                     href={`/dashboard/properties/${property.id}/edit`}

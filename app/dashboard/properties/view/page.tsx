@@ -135,7 +135,7 @@ function DashboardPropertyViewContent() {
   const isRented = String(rawListing.status || "").trim().toUpperCase() === "RENTED";
   const isRentedExternally = String(rawListing.status || "").trim().toUpperCase() === "RENTED_EXTERNALLY";
   const isViolation = String(rawListing.status || "").trim().toUpperCase() === "VIOLATION";
-  const canEdit = !isViolation && !isRentedExternally;
+  const canEdit = !isViolation && !isRentedExternally && String(rawListing.status || "").trim().toUpperCase() !== "RESERVED";
   const canDuplicate = !isViolation;
 
   // Top Bar with Status Pill and Landlord Actions

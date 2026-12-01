@@ -13,7 +13,17 @@ const source = ts.transpileModule(fs.readFileSync(path.join(__dirname, "..", fil
 const mod = { exports: {} };
 const resolve = (name) => (name === "@/lib/axios-client" ? { default: {} } : require(name));
 vm.runInThisContext(`(function(require,module,exports){${source}\n})`, { filename: file })(resolve, mod, mod.exports);
-const { precheckBlockReasons, toPrecheckRequest } = mod.exports;
+const { precheckBlockReasons, reviewGate, toPrecheckRequest } = mod.exports;
+
+test("validation errors stay inline; the language issue still opens the dialog, no AI", () => {
+  assert.deepEqual(reviewGate(2, ["Tiêu đề", "Mô tả"]), { dialog: ["Ngôn từ không phù hợp ở: Tiêu đề, Mô tả."], runAi: false });
+  assert.deepEqual(reviewGate(0, ["Tiêu đề"]), { dialog: ["Ngôn từ không phù hợp ở: Tiêu đề."], runAi: false });
+  assert.deepEqual(reviewGate(3, []), { dialog: [], runAi: false });
+});
+
+test("no validation errors and clean language -> proceed to the AI precheck", () => {
+  assert.deepEqual(reviewGate(0, []), { dialog: [], runAi: true });
+});
 
 test("MANUAL blocks with the AI reasons", () => {
   assert.deepEqual(precheckBlockReasons({ verdict: "MANUAL", reasons: ["Ảnh mờ", " ", "Giá bất thường"] }), ["Ảnh mờ", "Giá bất thường"]);

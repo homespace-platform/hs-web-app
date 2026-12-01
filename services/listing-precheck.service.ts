@@ -67,6 +67,12 @@ export function precheckBlockReasons(result: ListingPrecheckResult | null | unde
   return reasons.length ? reasons : ["Tin cần được điều chỉnh trước khi gửi duyệt."];
 }
 
+/** "Gửi duyệt" local gate: field errors stay inline, only the language line goes to the dialog; the AI runs only when both are clean. */
+export function reviewGate(fieldErrorCount: number, inappropriateFields: string[]): { dialog: string[]; runAi: boolean } {
+  const dialog = inappropriateFields.length ? [`Ngôn từ không phù hợp ở: ${inappropriateFields.join(", ")}.`] : [];
+  return { dialog, runAi: !fieldErrorCount && !dialog.length };
+}
+
 const listingPrecheckService = {
   async precheck(body: ListingPrecheckRequest): Promise<ListingPrecheckResult> {
     const response = await axiosClient.post<ApiResponse<ListingPrecheckResult>>("/api/v1/ai/agent/listings/precheck", body, { timeout: 15000 });

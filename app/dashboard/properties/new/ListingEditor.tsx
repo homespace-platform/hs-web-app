@@ -1,7 +1,7 @@
 "use client";
 
 import { PolicyDialog, PolicyNotice } from "@/components/common/PolicyDialog";
-import listingPrecheckService, { precheckBlockReasons, toPrecheckRequest } from "@/services/listing-precheck.service";
+import listingPrecheckService, { precheckBlockReasons, reviewGate, toPrecheckRequest } from "@/services/listing-precheck.service";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import axios from "axios";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -918,7 +918,6 @@ export default function ListingEditor({
     const ids = list.filter((e) => isSinglePage || e.step === first.step).map((e) => e.id);
     if (!isSinglePage && first.step !== currentStep) goToStep(first.step, ids);
     else scrollToFirstInvalid(ids);
-    toast.error(first.msg || "Vui lòng kiểm tra lại các trường thông tin bị lỗi.");
   }
 
   function validateFields(opts?: { skipDescription?: boolean; step?: number }): boolean {
@@ -927,6 +926,7 @@ export default function ListingEditor({
     setErrors(Object.fromEntries(list.map((e) => [e.key, e.msg])));
     if (list.length) {
       revealErrors(list);
+      toast.error(list[0].msg || "Vui lòng kiểm tra lại các trường thông tin bị lỗi.");
       return false;
     }
     return true;
@@ -934,30 +934,37 @@ export default function ListingEditor({
 
   const effectivePolicies = withSystemRules(listingPolicies, listingOptions.policies ?? [], basicInfo.category.toUpperCase());
 
-  function validatePolicies(action: ListingSubmissionAction): boolean {
+  // Every policy problem in check order; policies live on step 4.
+  function collectPolicyErrors(action: ListingSubmissionAction): FieldError[] {
     const definitions = listingOptions.policies ?? [];
-    const fail = (message: string) => {
-      toast.error(message);
-      setErrors((prev) => ({ ...prev, policies: message }));
-      if (!isSinglePage && currentStep !== 4) goToStep(4, ["section-policies"]);
-      else scrollToFirstInvalid(["section-policies"]);
-      return false;
-    };
+    const list: FieldError[] = [];
+    const add = (msg: string) => list.push({ step: 4, id: "section-policies", key: "policies", msg });
     // A draft saved without the catalog would send policies: [] and drop what was already entered.
     if ((action === "SUBMIT_FOR_REVIEW" || listingPolicies.length > 0) && (policyCatalogError || !definitions.length)) {
-      return fail(policyCatalogError || "Chưa tải danh mục chính sách.");
+      add(policyCatalogError || "Chưa tải danh mục chính sách.");
+      return list;
     }
     for (const d of definitions) {
       const p = effectivePolicies.find((p) => p.code === d.code);
       if (p?.value && d.valueType === "INTEGER" && (!Number.isInteger(Number(p.value)) || (d.minimumValue != null && Number(p.value) < d.minimumValue) || (d.maximumValue != null && Number(p.value) > d.maximumValue))) {
-        return fail(`${d.label}: nhập số nguyên từ ${d.minimumValue ?? 0} đến ${d.maximumValue ?? "giới hạn quy định"}.`);
+        add(`${d.label}: nhập số nguyên từ ${d.minimumValue ?? 0} đến ${d.maximumValue ?? "giới hạn quy định"}.`);
       }
     }
     if (action === "SUBMIT_FOR_REVIEW") {
-      const missing = definitions.find((d) => d.required && !effectivePolicies.some((p) => p.code === d.code && p.value.trim()));
-      if (missing) return fail(`Cần nhập chính sách: ${missing.label}`);
+      for (const d of definitions) {
+        if (d.required && !effectivePolicies.some((p) => p.code === d.code && p.value.trim())) add(`Cần nhập chính sách: ${d.label}`);
+      }
     }
-    return true;
+    return list;
+  }
+
+  function validatePolicies(action: ListingSubmissionAction): boolean {
+    const list = collectPolicyErrors(action);
+    if (!list.length) return true;
+    toast.error(list[0].msg);
+    setErrors((prev) => ({ ...prev, policies: list[0].msg }));
+    revealErrors(list);
+    return false;
   }
 
   function handleNext() {
@@ -968,7 +975,7 @@ export default function ListingEditor({
   }
 
   // UX-only pre-check; the AI moderation on the server stays the authority.
-  function validateLanguage(): boolean {
+  function inappropriateFields() {
     const fields = [
       { label: "Tiêu đề", id: "field-title", text: basicInfo.title },
       { label: "Mô tả", id: "field-description", text: basicInfo.description },
@@ -987,14 +994,34 @@ export default function ListingEditor({
       ...listingPolicies.map((p) => ({ label: "Nội quy & chính sách", id: "section-policies", text: `${p.value} ${p.note ?? ""}` })),
     ];
     const labels = findInappropriateFields(fields);
-    if (!labels.length) return true;
-    toast.error(`Ngôn từ không phù hợp ở: ${labels.join(", ")}. Vui lòng sửa trước khi gửi duyệt.`);
-    scrollToFirstInvalid(fields.filter((f) => labels.includes(f.label)).map((f) => f.id));
-    return false;
+    return { labels, ids: fields.filter((f) => labels.includes(f.label)).map((f) => f.id) };
   }
 
   const [aiChecking, setAiChecking] = useState(false);
   const [precheckReasons, setPrecheckReasons] = useState<string[] | null>(null);
+  const revealAfterDialog = useRef<(() => void) | null>(null);
+
+  // "Gửi duyệt" local gate: field/policy errors inline only (no toast), language issue in the dialog; true -> go on to the AI.
+  function validateForReview(): boolean {
+    const local = [...collectErrors(), ...collectPolicyErrors("SUBMIT_FOR_REVIEW")].sort((a, b) => a.step - b.step);
+    const language = inappropriateFields();
+    setErrors(Object.fromEntries([...local].reverse().map((e) => [e.key, e.msg]))); // first message wins per field
+    const { dialog, runAi } = reviewGate(local.length, language.labels);
+    if (runAi) return true;
+    const reveal = local.length ? () => revealErrors(local) : () => scrollToFirstInvalid(language.ids);
+    if (!dialog.length) reveal();
+    else {
+      revealAfterDialog.current = reveal;
+      setPrecheckReasons(dialog);
+    }
+    return false;
+  }
+
+  function closePrecheckDialog() {
+    setPrecheckReasons(null);
+    revealAfterDialog.current?.();
+    revealAfterDialog.current = null;
+  }
 
   // AI gate for "Gửi duyệt": only a MANUAL verdict stops the submit; any AI failure lets it continue.
   async function passesAiPrecheck(): Promise<boolean> {
@@ -1015,7 +1042,6 @@ export default function ListingEditor({
       setAiChecking(false);
     }
     if (!reasons) return true;
-    toast.error("Tin chưa phù hợp để gửi duyệt.");
     setPrecheckReasons(reasons);
     return false;
   }
@@ -1023,7 +1049,7 @@ export default function ListingEditor({
   // Edit mode keeps a confirmation before the update is sent.
   async function handleEditSubmitClick() {
     if (isSubmitting) return;
-    if (!validateFields() || !validatePolicies("SUBMIT_FOR_REVIEW") || !validateLanguage()) return;
+    if (!validateForReview()) return;
     if (!(await passesAiPrecheck())) return;
     const confirmed = await confirm({
       title: "Xác nhận gửi?",
@@ -1158,9 +1184,7 @@ export default function ListingEditor({
       return;
     }
 
-    if (!validateFields()) return;
-    if (!validatePolicies(action)) return;
-    if (action === "SUBMIT_FOR_REVIEW" && !validateLanguage()) return;
+    if (action === "SUBMIT_FOR_REVIEW" ? !validateForReview() : !validateFields() || !validatePolicies(action)) return;
     if (roomLink && basicInfo.branchId !== roomLink.branchId) {
       toast.error("Chưa áp dụng được chi nhánh của phòng. Vui lòng chọn lại chi nhánh hoặc bỏ gắn phòng.");
       return;
@@ -1709,7 +1733,7 @@ export default function ListingEditor({
 
       {actionDialog}
 
-      <PolicyDialog open={precheckReasons !== null} onClose={() => setPrecheckReasons(null)} title="Tin chưa phù hợp để gửi duyệt">
+      <PolicyDialog open={precheckReasons !== null} onClose={closePrecheckDialog} title="Tin chưa phù hợp để gửi duyệt">
         <ul className="list-disc space-y-1.5 pl-5 text-sm">
           {precheckReasons?.map((reason, i) => <li key={i}>{reason}</li>)}
         </ul>

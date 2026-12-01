@@ -8,7 +8,6 @@ interface FormActionsProps {
   onSubmitForReview: () => void;
   isSubmitting?: boolean;
   submittingAction?: ListingSubmissionAction | null;
-  aiChecking?: boolean;
   isEditing?: boolean;
   requiresEditReview?: boolean;
 }
@@ -19,7 +18,6 @@ export default function FormActions({
   onSubmitForReview,
   isSubmitting = false,
   submittingAction = null,
-  aiChecking = false,
   isEditing = false,
   requiresEditReview = false,
 }: FormActionsProps) {
@@ -71,7 +69,7 @@ export default function FormActions({
           {isSubmitting && submittingAction === "SUBMIT_FOR_REVIEW" ? (
             <>
               <Loader2 className="h-4 w-4 animate-spin" />
-              <span>{aiChecking ? "AI đang kiểm tra tin…" : isEditing ? "Đang cập nhật..." : "Đang gửi duyệt..."}</span>
+              <span>{isEditing ? "Đang cập nhật..." : "Đang gửi duyệt..."}</span>
             </>
           ) : (
             <>
@@ -94,7 +92,6 @@ interface WizardActionsProps {
   onSubmitForReview: () => void;
   isSubmitting?: boolean;
   submittingAction?: ListingSubmissionAction | null;
-  aiChecking?: boolean;
 }
 
 export function WizardActions({
@@ -106,7 +103,6 @@ export function WizardActions({
   onSubmitForReview,
   isSubmitting = false,
   submittingAction = null,
-  aiChecking = false,
 }: WizardActionsProps) {
   const saving = isSubmitting && submittingAction === "SAVE_DRAFT";
   const sending = isSubmitting && submittingAction === "SUBMIT_FOR_REVIEW";
@@ -149,7 +145,7 @@ export function WizardActions({
             className="inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-6 text-xs font-bold text-primary-foreground shadow-sm transition-all hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-70"
           >
             {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-            {sending ? (aiChecking ? "AI đang kiểm tra tin…" : "Đang gửi duyệt...") : "Gửi duyệt"}
+            {sending ? "Đang gửi duyệt..." : "Gửi duyệt"}
           </button>
         )}
       </div>

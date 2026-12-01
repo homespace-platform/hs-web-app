@@ -9,7 +9,7 @@ type Props = { addressMode: AddressMode; savedUserAddress: UserAddress | null; v
   errors: FormErrors; isBranchSelected?: boolean; onAddressModeChange: (mode: AddressMode) => void;
   onChange: (value: VietmapAddress | null) => void };
 export default function LocationSection({ addressMode, savedUserAddress, value, errors, isBranchSelected = false, onAddressModeChange, onChange }: Props) {
-  return <FormSectionWrapper id="section-location" stepNumber={6} title="Vị trí" description="Chọn địa chỉ từ Vietmap.">
+  return <FormSectionWrapper id="section-location" stepNumber={2} title="Vị trí" description="Chọn địa chỉ từ Vietmap.">
     <div id="field-street-line" className="space-y-4">
       {!isBranchSelected && <div className="flex flex-wrap gap-2">
         {savedUserAddress && <button type="button" onClick={() => onAddressModeChange("saved")} className={addressMode === "saved" ? "min-h-11 rounded-xl border border-primary px-4 text-sm font-semibold text-primary" : "min-h-11 rounded-xl border px-4 text-sm"}>Dùng địa chỉ hồ sơ</button>}

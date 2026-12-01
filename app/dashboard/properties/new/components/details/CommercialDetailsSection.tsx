@@ -44,7 +44,7 @@ export default function CommercialDetailsSection({
   return (
     <FormSectionWrapper
       id="section-details"
-      stepNumber={2}
+      stepNumber={3}
       title="Thông tin chi tiết — Mặt bằng kinh doanh"
       description="Thông tin về diện tích, mặt tiền, vị trí không gian và các tiêu chuẩn kinh doanh"
     >

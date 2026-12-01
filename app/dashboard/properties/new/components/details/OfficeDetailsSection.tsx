@@ -37,7 +37,7 @@ export default function OfficeDetailsSection({
   return (
     <FormSectionWrapper
       id="section-details"
-      stepNumber={2}
+      stepNumber={3}
       title="Thông tin chi tiết — Văn phòng"
       description="Thông tin về diện tích, tòa nhà, điều kiện bàn giao và sức chứa của văn phòng"
     >

@@ -24,7 +24,7 @@ export default function ApartmentDetailsSection({
   return (
     <FormSectionWrapper
       id="section-details"
-      stepNumber={2}
+      stepNumber={3}
       title="Thông tin chi tiết — Căn hộ chung cư"
       description="Chi tiết về diện tích, số phòng, tầng và hiện trạng căn hộ"
     >

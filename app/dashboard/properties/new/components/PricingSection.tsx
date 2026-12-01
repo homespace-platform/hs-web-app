@@ -61,7 +61,7 @@ export default function PricingSection({
   return (
     <FormSectionWrapper
       id="section-pricing"
-      stepNumber={5}
+      stepNumber={6}
       title="Giá &amp; Điều kiện thuê"
       description="Giá thuê, tiền cọc và điều kiện hợp đồng."
     >

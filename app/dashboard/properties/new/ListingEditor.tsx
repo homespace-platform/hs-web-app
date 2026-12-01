@@ -82,22 +82,22 @@ function getTodayDateString(): string {
 }
 
 const WIZARD_STEPS = [
-  { id: 1, label: "Thông tin cơ bản" },
+  { id: 1, label: "Thông tin & vị trí" },
   { id: 2, label: "Chi tiết & tiện ích" },
   { id: 3, label: "Giá & chi phí" },
   { id: 4, label: "Chính sách & lịch xem" },
-  { id: 5, label: "Vị trí & mô tả" },
+  { id: 5, label: "Mô tả" },
   { id: 6, label: "Kiểm tra & gửi" },
 ];
 
 const EDIT_SECTIONS = [
   { id: "section-basic-info", label: "Thông tin cơ bản" },
+  { id: "section-location", label: "Vị trí" },
   { id: "section-details", label: "Chi tiết" },
   { id: "section-amenities", label: "Tiện ích" },
   { id: "section-policies", label: "Chính sách" },
   { id: "section-monthly-expenses", label: "Chi phí hàng tháng" },
   { id: "section-pricing", label: "Giá & điều kiện" },
-  { id: "section-location", label: "Vị trí" },
   { id: "section-viewing-schedule", label: "Lịch xem nhà" },
   { id: "section-description", label: "Mô tả" },
 ];
@@ -793,6 +793,11 @@ export default function ListingEditor({
       );
     }
 
+    // Address on step 1: the price suggestion on step 3 needs the ward.
+    if (addressMode === "saved" ? !savedUserAddress?.refId : !selectedAddress?.refId) {
+      addError("field-street-line", "streetLine", "Vui lòng chọn địa chỉ từ kết quả Vietmap.");
+    }
+
     step = 2;
     // 2. Category specific
     if (basicInfo.category === "apartment") {
@@ -895,10 +900,6 @@ export default function ListingEditor({
     }
 
     step = 5;
-    // 4. A selected and server-resolvable Vietmap address is required.
-    if (addressMode === "saved" ? !savedUserAddress?.refId : !selectedAddress?.refId) {
-      addError("field-street-line", "streetLine", "Vui lòng chọn địa chỉ từ kết quả Vietmap.");
-    }
     // 6. Description (only if not skipping)
     if (!skipDescription) {
       if (!basicInfo.description.trim()) {
@@ -1575,23 +1576,23 @@ export default function ListingEditor({
             <EditSectionNav key={basicInfo.category} items={EDIT_SECTIONS} />
             <div className="space-y-6">
               {basicSection}
+              {locationSection}
               {detailsSection}
               {amenitiesSection}
               {policiesSection}
               {expensesSection}
               {pricingSection}
-              {locationSection}
               {viewingSection}
               {descriptionSection}
             </div>
           </div>
         ) : (
           <div className="space-y-6">
-            {currentStep === 1 && basicSection}
+            {currentStep === 1 && (<>{basicSection}{locationSection}</>)}
             {currentStep === 2 && (<>{detailsSection}{amenitiesSection}</>)}
             {currentStep === 3 && (<>{pricingSection}{expensesSection}</>)}
             {currentStep === 4 && (<>{policiesSection}{viewingSection}</>)}
-            {currentStep === 5 && (<>{locationSection}{descriptionSection}</>)}
+            {currentStep === 5 && descriptionSection}
           </div>
         )}
 

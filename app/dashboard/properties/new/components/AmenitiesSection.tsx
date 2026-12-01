@@ -45,7 +45,7 @@ export default function AmenitiesSection({
   return (
     <FormSectionWrapper
       id="section-amenities"
-      stepNumber={3}
+      stepNumber={4}
       title="Tiện ích & Dịch vụ"
       description="Chọn các tiện ích sẵn có."
     >

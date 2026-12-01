@@ -22,7 +22,7 @@ export default function RoomDetailsSection({
   return (
     <FormSectionWrapper
       id="section-details"
-      stepNumber={2}
+      stepNumber={3}
       title="Thông tin chi tiết — Phòng trọ"
       description="Chi tiết về tiện nghi phòng, khu vệ sinh, nội thất và quy định sinh hoạt"
     >

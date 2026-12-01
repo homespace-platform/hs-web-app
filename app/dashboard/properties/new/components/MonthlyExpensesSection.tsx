@@ -83,7 +83,7 @@ export default function MonthlyExpensesSection({
     return (
       <FormSectionWrapper
         id="section-monthly-expenses"
-        stepNumber={4}
+        stepNumber={5}
         title="Chi phí hàng tháng"
         description="Phí dịch vụ định kỳ của người thuê."
       >
@@ -188,7 +188,7 @@ export default function MonthlyExpensesSection({
   return (
     <FormSectionWrapper
       id="section-monthly-expenses"
-      stepNumber={4}
+      stepNumber={5}
       title="Chi phí hàng tháng"
       description="Điện, nước và các phí dịch vụ đi kèm."
     >

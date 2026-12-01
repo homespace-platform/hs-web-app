@@ -24,7 +24,7 @@ export default function HouseDetailsSection({
   return (
     <FormSectionWrapper
       id="section-details"
-      stepNumber={2}
+      stepNumber={3}
       title="Thông tin chi tiết — Nhà nguyên căn"
       description="Chi tiết về kết cấu, diện tích sử dụng, số tầng và tiện nghi của ngôi nhà"
     >

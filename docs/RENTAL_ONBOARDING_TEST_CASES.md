@@ -2,7 +2,7 @@
 
 Ngày cập nhật: 21/10/2026. Dùng hai tài khoản test đã KYC và có tài khoản ngân hàng, một Listing riêng chưa cho thuê. Không dùng giao dịch thật. Schema mới do Hibernate tạo theo cấu hình JPA; không có SQL vá rời và không tự drop CSDL.
 
-Sau khi bạn tạo lại CSDL: khởi động Core với JPA tạo/cập nhật schema rồi chạy file seed chính `hs-infra/postgres/seed/listings_seed_hcm.sql`. Dùng bản seed hiện tại với 300 listing; không dùng lại bản seed cũ. Xem hướng dẫn chi tiết tại `hs-infra/postgres/seed/README.md`.
+Sau khi bạn tạo lại CSDL: khởi động Core với JPA tạo/cập nhật schema rồi chạy 3 file seed (3.000 tin) trong `hs-machine-learning/price/data/prepared_sql/`. Xem hướng dẫn tại `hs-machine-learning/docs/HUONG_DAN_TRAIN.md`.
 
 ## Cấu hình và cách chạy
 

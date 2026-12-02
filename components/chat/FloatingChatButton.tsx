@@ -25,7 +25,7 @@ export default function FloatingChatButton() {
 
   return (
     <>
-      <div className="fixed bottom-6 right-6 z-40 flex items-center gap-3 select-none pointer-events-none">
+      <div className="fixed bottom-28 right-6 z-40 flex items-center gap-3 select-none pointer-events-none">
       {/* Tooltip Gợi ý mở rộng khi hover */}
       {isHovered && (
         <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-card/95 backdrop-blur-md border border-border shadow-md text-foreground text-xs font-bold pointer-events-none animate-in fade-in-50 duration-150">

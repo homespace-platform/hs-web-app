@@ -59,8 +59,8 @@ test("contract cell shows days and the real last day, most urgent lease first, w
   const sixty = renderCell(room, "contracts");
   assert.equal(sixty.props.href, expiry.target.href);
   assert.match(sixty.props["aria-label"], /Còn 35 ngày · hết 04\/01\/2027/);
-  assert.equal(roomLayerStatus({ ...room, contracts: [] }, "contracts"), "LONG");
-  assert.match(JSON.stringify(renderCell({ ...room, contracts: [] }, "contracts").props.children), /Còn hạn trên 60 ngày/);
+  assert.equal(roomLayerStatus({ ...room, contracts: [] }, "contracts"), "NO_LEASE");
+  assert.match(JSON.stringify(renderCell({ ...room, contracts: [] }, "contracts").props.children), /Không có hợp đồng/);
   const late = { ...expiry, contractId: "d", status: "WITHIN_30", daysRemaining: -2, endDateExclusive: "2026-11-25" };
   const many = renderCell({ ...room, contracts: [expiry, late] }, "contracts");
   assert.match(many.props["aria-label"], /Hết hạn 24\/11\/2026 · chưa bàn giao.*\+1 hợp đồng khác/);

@@ -64,12 +64,12 @@ test("room cell wording: Chưa gắn tin, and Trống with the listing's Vietnam
   assert.equal(roomLayerLabel(roomWith({ status: "UNLINKED", listingStatus: "HIDDEN" }), "rooms"), "Chưa gắn tin");
 });
 
-test("contracts layer: no expiry listed means over 60 days when occupied, otherwise no lease", () => {
+test("contracts layer: no expiry listed means no lease, also in an occupied room", () => {
   const expiry = { contractId: "c", status: "WITHIN_30", endDateExclusive: "2026-12-10", daysRemaining: 13, target: contract };
   const occupied = roomWith({ status: "OCCUPIED", contracts: [] });
-  assert.equal(roomLayerStatus(occupied, "contracts"), "LONG");
+  assert.equal(roomLayerStatus(occupied, "contracts"), "NO_LEASE");
   assert.equal(statusLabel("contracts", "LONG"), "Trên 60 ngày");
-  assert.equal(roomLayerLabel(occupied, "contracts"), "Còn hạn trên 60 ngày");
+  assert.equal(roomLayerLabel(occupied, "contracts"), "Không có hợp đồng");
   for (const status of ["VACANT", "UNLINKED", "ADVERTISED", "RESERVED", "MOVING_IN", "EXTERNAL_RENT", "REPAIR"]) {
     assert.equal(roomLayerStatus(roomWith({ status, contracts: [] }), "contracts"), "NO_LEASE", status);
   }
@@ -78,7 +78,7 @@ test("contracts layer: no expiry listed means over 60 days when occupied, otherw
   // The legend has two groups; the urgency labels stay for the entries and the cell colour.
   assert.deepEqual(overview.LAYER_STATUS_LABEL.contracts, { HAS_LEASE: "Có hợp đồng", NO_LEASE: "Không có hợp đồng" });
   const key = (r) => overview.roomLegendKey(r, "contracts");
-  assert.equal(key(occupied), "HAS_LEASE");
+  assert.equal(key(occupied), "NO_LEASE");
   assert.equal(key(roomWith({ status: "OCCUPIED", contracts: [expiry] })), "HAS_LEASE");
   assert.equal(key(roomWith({ contracts: [{ ...expiry, status: "LONG", daysRemaining: 90 }] })), "HAS_LEASE");
   assert.equal(key(roomWith({ contracts: [] })), "NO_LEASE");

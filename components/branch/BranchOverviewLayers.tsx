@@ -80,7 +80,7 @@ const LOOKS: Record<OverviewLayer, Record<string, Look>> = {
   contracts: {
     WITHIN_30: { icon: AlarmClock, tone: red },
     WITHIN_60: { icon: CalendarClock, tone: orange },
-    LONG: NEUTRAL,
+    LONG: { icon: FileText, tone: NEUTRAL.tone },
     HAS_LEASE: { icon: FileText, tone: NEUTRAL.tone },
     NO_LEASE: NEUTRAL,
   },

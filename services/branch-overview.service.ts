@@ -116,7 +116,7 @@ const METER_STATUS_LABEL: Record<OverviewMeter["status"] | "NONE", string> = {
   NONE: "Không có kỳ cần xem",
 };
 
-/** NO_LEASE is derived on the client; an older server sends no LONG rows, so an empty list of an occupied room counts as LONG. */
+/** NO_LEASE is derived on the client from an empty list. */
 const EXPIRY_STATUS_LABEL: Record<OverviewExpiry["status"] | "NO_LEASE", string> = {
   WITHIN_30: "≤ 30 ngày",
   WITHIN_60: "31–60 ngày",
@@ -159,16 +159,16 @@ export function roomLayerLabel(room: OverviewRoom, layer: OverviewLayer): string
   const label = statusLabel(layer, roomLayerStatus(room, layer));
   if (layer === "contracts") {
     const [first] = sortExpiries(room.contracts ?? []);
-    return first ? expiryText(first) : label === EXPIRY_STATUS_LABEL.LONG ? "Còn hạn trên 60 ngày" : label;
+    return first ? expiryText(first) : label;
   }
   if (layer !== "rooms" || room.status !== "VACANT" || typeof room.listingStatus !== "string") return label;
   return `${label} · ${listingStatusLabel(room.listingStatus)}`;
 }
-/** The server sorts the lists (contracts: the most urgent lease decides). An empty contracts list comes from an older server, so the room status decides. */
+/** The server sorts the lists (contracts: the most urgent lease decides). No row = no lease in force, even in an occupied room (terminated, not handed back). */
 export const roomLayerStatus = (room: OverviewRoom, layer: OverviewLayer): string =>
   layer === "rooms" ? room.status : layer === "payments" ? room.payments.status
     : layer === "meters" ? room.meters?.[0]?.status ?? "NONE"
-      : sortExpiries(room.contracts ?? [])[0]?.status ?? (room.status === "OCCUPIED" ? "LONG" : "NO_LEASE");
+      : sortExpiries(room.contracts ?? [])[0]?.status ?? "NO_LEASE";
 
 /** The legend/filter group of a room: contracts collapse to HAS_LEASE / NO_LEASE, other layers use their status. */
 export const roomLegendKey = (room: OverviewRoom, layer: OverviewLayer): string => {

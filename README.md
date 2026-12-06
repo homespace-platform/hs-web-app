@@ -1,56 +1,116 @@
-# HomeSpace Web (Next.js)
+<div align="center">
 
-## Chạy ứng dụng
+# HomeSpace Web
 
-```powershell
-cd D:\Workspace\homespace\hs-web-app
+**The customer web app for finding, renting and managing homes.**
+
+**English** · [Tiếng Việt](README.vi.md)
+
+![Next.js 16](https://img.shields.io/badge/Next.js%2016-2563eb?style=flat-square) ![React 19](https://img.shields.io/badge/React%2019-2563eb?style=flat-square) ![TypeScript](https://img.shields.io/badge/TypeScript-2563eb?style=flat-square) ![Tailwind CSS 4](https://img.shields.io/badge/Tailwind%20CSS%204-2563eb?style=flat-square) ![Last commit](https://img.shields.io/github/last-commit/homespace-platform/hs-web-app?style=flat-square&label=last%20commit) ![Commits](https://img.shields.io/github/commit-activity/t/homespace-platform/hs-web-app?style=flat-square&label=commits)
+
+</div>
+
+---
+
+## Overview
+
+The public face of HomeSpace, built with Next.js and deployed on Vercel. Tenants search listings on a map, book viewings, request rentals, sign contracts and pay; landlords publish and manage listings and branches. Authentication uses Keycloak and all data comes through the API Gateway.
+
+## Key features
+
+- **Search and discovery** — filters by Vietnamese province/ward, map with nearby places (VietMap), favourites and history.
+- **Rental flow** — viewing appointments, rental requests, deposit and payment quotes.
+- **Management** — listings, branches, contracts and invoices for landlords.
+- **Chat and calls** — real-time messages, voice/video (Agora).
+- **AI assistant, news, notifications, membership, KYC.**
+- **Web push** via Firebase.
+
+## Role in the platform
+
+| | |
+|---|---|
+| **Port / endpoint** | `3000 (dev)` |
+| **Depends on** | API Gateway, Keycloak, Notification WebSocket, VietMap, Firebase |
+| **Used by** | End users (browser) |
+| **Deployment** | Vercel |
+
+### Architecture
+
+```mermaid
+flowchart LR
+    web["Web<br/>Next.js"] & mobile["Mobile<br/>Expo"] & admin["Admin<br/>React + Vite"] --> gw["API Gateway<br/>:8080"]
+    gw --> core["Core API<br/>:8081"] & ai["AI Service<br/>:8084"] & chat["Chat<br/>:8082"] & news["News<br/>:8083"] & notif["Notification<br/>:8085"]
+    gw -. discovery .-> eureka["Discovery<br/>:8761"]
+    kc["Keycloak"] -. JWT .-> gw
+    core --> pg[("PostgreSQL")] & redis[("Redis")]
+    core --> chain["Smart contracts<br/>Sepolia"]
+    ai --> pgv[("pgvector")] & mongo[("MongoDB")]
+    ai -. price model .- ml["Machine learning lab"]
+    chat & news & notif --> mongo
+    core & chat & news & kc --> kafka{{"Kafka"}} --> notif
+    classDef cur fill:#2563eb,stroke:#1e3a8a,color:#fff,stroke-width:3px
+    class web cur
+```
+
+## Tech stack
+
+| Layer | Technology |
+|---|---|
+| Language | TypeScript 5 |
+| Framework | Next.js 16 (App Router), React 19 |
+| Styling | Tailwind CSS 4 |
+| Auth | keycloak-js |
+| Realtime / media | Socket.IO, Agora RTC, VietMap GL |
+
+## Getting started
+
+**Prerequisites:** Node.js ≥ 22 and a running backend (gateway + Keycloak) or the staging URLs.
+
+**Run locally**
+
+```bash
+cp .env.example .env.development
 npm install
-npm run sync:data
+npm run sync:data     # snapshot of provinces and wards
 npm run dev
 ```
 
-## Bản đồ tiện ích xung quanh
+**Test and build**
 
-1. Chạy `npm install`.
-2. Đặt `NEXT_PUBLIC_VIETMAP_MAP_API_KEY=<key bản đồ dành cho trình duyệt>` trong `.env`, giới hạn domain cho key (bao gồm `localhost` khi chạy máy cá nhân). Không dùng key geocoding bí mật của backend.
-3. Khởi động lại `npm run dev`. Khi deploy, cấu hình key trước `npm run build` vì Next.js đóng gói biến `NEXT_PUBLIC_*` vào frontend.
-4. Mở chi tiết tin → **Tiện ích xung quanh**. Tab **Bản đồ** đứng đầu và được mở mặc định. Chọn tiện ích hoặc ghim để xem vị trí, địa chỉ, khoảng cách và chỉ đường. Nếu chưa cấu hình key, vẫn xem được tab **Danh sách**.
-
-VietMap GL JS 6.0.1 được cài bằng npm và chỉ tải khi mở tab Bản đồ. Tâm bản đồ là tọa độ listing; hiển thị cùng 5 tiện ích/trang trong phạm vi 2 km với tab Danh sách. Đổi nhóm hoặc trang cập nhật cả danh sách lẫn ghim, không tải toàn bộ POI. Chỉ đường Google Maps dùng tọa độ bài đăng → tiện ích, áp dụng cả danh sách và popup bản đồ. Khách chưa đăng nhập vẫn chỉ đường được; không dùng vị trí tài khoản.
-
-Dữ liệu địa điểm lấy từ API HomeSpace/CSDL TomTom hiện có. VietMap chỉ cung cấp lớp bản đồ; không gọi lại API tìm địa điểm hoặc đồng bộ POI khi chuyển tab.
-
-Chi tiết tin chỉ dùng bản đồ trong Tiện ích xung quanh, không nhúng thêm bản đồ ở sidebar. Nút “Chỉ đường đến bài đăng” ngay dưới bản đồ dùng vị trí hiện tại của thiết bị → tọa độ bài đăng; Google Maps xử lý điểm xuất phát. Nút “Chỉ đường” của từng tiện ích vẫn dùng bài đăng → tiện ích.
-
-Nếu ghim hiện nhưng nền xám: kiểm tra request `.pbf` trong Network. `style.json` trả 200 chưa đảm bảo tile tải được. Nếu tile trả **423 “Your request is limited”** hoặc 429, vào VietMap Console → Consumers → dự án/API key kiểm tra hạn mức TileMap, giới hạn theo key/IP, tên miền và quyền TileMap; Daily Report để xem usage. Không tự retry liên tục hoặc đổi tọa độ để xử lý lỗi quota. Thông báo lỗi mạng có thể không đọc được mã 423 trong trình duyệt nếu response chặn thiếu CORS. Giao diện vẫn cho xem danh sách/chỉ đường và che khung bản đồ lỗi.
-
-Ghim sát nhau được gom thành nhóm theo vị trí trên màn hình. Bấm nhóm để chọn từng tiện ích hoặc phóng to; chọn từ danh sách sẽ làm nổi bật ghim tương ứng. Các POI trùng tọa độ vẫn có thể chọn trong popup nhóm.
-
-## Danh mục tỉnh/thành phố và phường/xã Vietmap
-
-`npm run sync:data` tải hai JSON **admin_new** từ [Vietmap](https://github.com/vietmap-company/vietnam_administrative_address), cùng một commit:
-
-- `data/vietmap/province.json`
-- `data/vietmap/ward.json`
-
-Giữ nguyên dữ liệu/mã string của nhà cung cấp; `parent_code` của xã liên kết với `code` của tỉnh. Script kiểm tra định dạng, độ đầy đủ và quan hệ cha trước khi thay snapshot. Nếu tải/kiểm tra lỗi, giữ dữ liệu cũ. Không đổi file nếu nội dung không đổi. Nguồn/commit/checksum nằm trong `SOURCE.md`, giấy phép gốc trong `LICENSE.txt` cạnh JSON.
-
-Next.js phục vụ dữ liệu local:
-
-```text
-GET /api/locations/provinces
-GET /api/locations/provinces/12/wards
-```
-
-Frontend gọi cùng origin Next.js, không qua Gateway, Core API hay location service cho danh mục. Không cần API key; runtime không gọi GitHub. Header hiển thị toàn bộ tỉnh (không có “Toàn quốc”); dropdown xã chỉ tải xã thuộc tỉnh đã chọn. Bộ lọc gửi `cityId`/`wardId` Vietmap tới API tin đăng; thiếu tỉnh thì không gọi API. Các API autocomplete/geocode/place/reverse và dữ liệu địa chỉ CSDL không thay đổi.
-
-Khi muốn cập nhật dữ liệu: chạy lại `npm run sync:data`. Đây là pull thủ công/CI, không phải tự cập nhật theo lịch. Commit thư mục snapshot vào repo; sau khi sync cần restart dev, hoặc build/redeploy production để dùng snapshot mới:
-
-```powershell
-npm run sync:data
-npm run test:data
+```bash
+npm run lint
 npm run build
-npm start
 ```
 
-Không gọi sync mỗi lần mở dropdown hoặc khi khởi động production. JSON được import ở server khi build, không cần filesystem có quyền ghi ở runtime. Không cần sửa/rebuild Java chỉ để cập nhật danh mục.
+## Configuration
+
+Browser-exposed variables use the `NEXT_PUBLIC_` prefix (see `.env.example`): Keycloak, gateway URL, notification socket, Firebase, VietMap map key. They are baked into the bundle at build time, so set them before `npm run build`. Never put secret keys here.
+
+## Project structure
+
+| Path | Description |
+|---|---|
+| `app/` | Routes (App Router) |
+| `components/` | UI components |
+| `features/` | Feature modules |
+| `services/` | Gateway API clients |
+| `data/` | Province/ward snapshot |
+| `tests/` | Node tests |
+| `docs/` | Flow and test-case notes |
+
+## Documentation
+
+- [Map, location data and maintenance notes](docs/DEV_NOTES.md)
+- [Browser notification setup](NOTIFICATION_BROWSER_SETUP.md)
+
+## Related repositories
+
+[`hs-gateway-server`](https://github.com/homespace-platform/hs-gateway-server) · [`hs-mobile-app`](https://github.com/homespace-platform/hs-mobile-app) · [`hs-admin-portal`](https://github.com/homespace-platform/hs-admin-portal) · [`hs-core-api`](https://github.com/homespace-platform/hs-core-api)
+
+---
+
+<div align="center">
+
+Part of **[HomeSpace Platform](https://github.com/homespace-platform)**
+
+</div>

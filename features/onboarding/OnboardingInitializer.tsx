@@ -3,7 +3,7 @@
 import { PolicyNotice } from "@/components/common/PolicyDialog";
 import { useState } from "react";
 import axios from "axios";
-import { Eye, EyeOff, LoaderCircle } from "lucide-react";
+import { Check, Circle, Eye, EyeOff, LoaderCircle, X } from "lucide-react";
 import userService from "@/services/user.service";
 import { fetchOnboardingStatus } from "@/features/user/userSlice";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
@@ -11,6 +11,10 @@ import { toast } from "sonner";
 
 function getErrorMessage(error: unknown, fallback: string) {
   if (axios.isAxiosError(error)) {
+    const errors = error.response?.data?.errors;
+    if (Array.isArray(errors) && errors.some((item) => item?.field === "newPassword")) {
+      return "Mật khẩu chưa đáp ứng yêu cầu. Vui lòng kiểm tra các điều kiện bên dưới.";
+    }
     const message = error.response?.data?.message;
     if (typeof message === "string" && message.trim()) return message;
   }
@@ -81,13 +85,20 @@ function PasswordStep({
   const [showPassword, setShowPassword] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+  const requirements = [
+    { label: "Ít nhất 8 ký tự", met: password.length >= 8 },
+    { label: "Ít nhất một chữ hoa (A–Z)", met: /[A-Z]/.test(password) },
+    { label: "Ít nhất một chữ số (0–9)", met: /[0-9]/.test(password) },
+    { label: "Ít nhất một ký tự đặc biệt: @#$%^&+=!", met: /[@#$%^&+=!]/.test(password) },
+  ];
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     setLocalError(null);
+    setSubmitted(true);
 
-    if (password.length < 8) {
-      setLocalError("Mật khẩu phải có tối thiểu 8 ký tự.");
+    if (requirements.some((requirement) => !requirement.met)) {
       return;
     }
     if (password !== confirmPassword) {
@@ -106,7 +117,7 @@ function PasswordStep({
   }
 
   return (
-    <form onSubmit={submit} className="space-y-4">
+    <form noValidate onSubmit={submit} className="space-y-4">
       {(localError || error) && <ErrorBox message={localError || error || ""} />}
       <PolicyNotice tone="info" title="Tạo mật khẩu" summary="Tài khoản đăng nhập mạng xã hội chưa có mật khẩu."><p>Tài khoản đăng nhập mạng xã hội chưa có mật khẩu. Hãy tạo mật khẩu để có thể đăng nhập bằng email, username hoặc số điện thoại.</p></PolicyNotice>
       <PasswordInput
@@ -116,6 +127,23 @@ function PasswordStep({
         visible={showPassword}
         onToggle={() => setShowPassword((v) => !v)}
       />
+      <ul id="initial-password-requirements" aria-label="Điều kiện mật khẩu" className="space-y-1.5 text-xs">
+        {requirements.map((requirement) => {
+          const Icon = requirement.met ? Check : submitted ? X : Circle;
+          return (
+            <li
+              key={requirement.label}
+              className={`flex items-center gap-2 ${requirement.met
+                ? "text-emerald-600 dark:text-emerald-400"
+                : submitted ? "text-red-600 dark:text-red-400" : "text-muted-foreground"}`}
+            >
+              <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span className="sr-only">{requirement.met ? "Đã đạt: " : "Chưa đạt: "}</span>
+              <span>{requirement.label}</span>
+            </li>
+          );
+        })}
+      </ul>
       <PasswordInput
         label="Xác nhận mật khẩu"
         value={confirmPassword}
@@ -158,6 +186,7 @@ function PasswordInput({
           onChange={(event) => onChange(event.target.value)}
           required
           minLength={8}
+          aria-describedby="initial-password-requirements"
           className="h-11 w-full rounded-xl border border-border bg-background px-3.5 pr-11 text-sm outline-none focus:border-primary"
         />
         <button

@@ -69,7 +69,7 @@ function harness(initial, renderPage = false, locations, stored = {}) {
       'lucide-react': new Proxy({}, {get: () => 'i'}),
       '@/components/ui/button': { Button: 'button' }, '@/components/ui/input': { Input: 'input' }, '@/components/ui/switch': { Switch: 'switch' },
     };
-    for (const name of ['layout/Header','layout/Footer','rent/RentCollageCard','rent/RentFilterSidebar'])
+    for (const name of ['common/Breadcrumb','layout/Header','layout/Footer','rent/RentCollageCard','rent/RentFilterSidebar'])
       overrides[`@/components/${name}`] = { __esModule: true, default: 'component' };
     Component = load('app/rent/page.tsx', overrides, { window, document: {
       addEventListener: (...args) => listeners.addEventListener(...args), removeEventListener: (...args) => listeners.removeEventListener(...args),
@@ -94,27 +94,22 @@ test('administrative search handles Vietnamese accents, Đ, case and whitespace'
   assert.ok(text.locationMatches('Tỉnh Đắk Lắk', '  dak   lak '));
 });
 const HCM = {homespace_selected_city_vietmap: {code:'12', name:'Thành phố Hồ Chí Minh'}, homespace_selected_ward_vietmap: {code:'24332', name:'Phường An Nhơn', cityId:'12'}};
-test('first sign-in without a location selects all of Ho Chi Minh City and saves it', async () => {
+test('first guest visit selects all of Ho Chi Minh City and saves it', async () => {
   const app = harness('/rent', true);
-  await app.settle();
-  assert.equal(app.loc.cityId, '');
-  assert.equal(app.calls.length, 0);
-
-  app.dispatch(app.slice.hydrateLocation(true));
   await app.settle();
   assert.equal(app.loc.cityId, '12');
   assert.equal(app.loc.wardId, '');
   assert.deepEqual(JSON.parse(app.window.localStorage.getItem(app.slice.CITY_STORAGE_KEY)), HCM.homespace_selected_city_vietmap);
   assert.equal(app.window.localStorage.getItem(app.slice.WARD_STORAGE_KEY), null);
-  assert.equal(app.calls.at(-1).cityId, '12');
-  assert.equal(app.calls.at(-1).wardId, undefined);
+  assert.equal(app.calls.length, 1);
+  assert.equal(app.calls[0].cityId, '12');
+  assert.equal(app.calls[0].wardId, undefined);
 });
-test('sign-in keeps an existing city and ward selection', () => {
+test('location hydration keeps an existing city and ward selection', () => {
   const app = harness('/rent', false, undefined, {
     homespace_selected_city_vietmap: { code: '11', name: 'Thành phố Hà Nội' },
     homespace_selected_ward_vietmap: { code: '14091', name: 'Phường Ba Đình', cityId: '11' },
   });
-  app.dispatch(app.slice.hydrateLocation(true));
   assert.equal(app.loc.cityId, '11');
   assert.equal(app.loc.wardId, '14091');
 });
@@ -149,12 +144,10 @@ test('real URL hook preserves filters and page across refresh and Back/Forward',
   app.window.history.forward(); app.render(); assert.equal(app.value.page, 1);
   assert.equal(harness(app.window.location.pathname + app.window.location.search).value.filter.minPrice, 10);
 });
-test('rent page needs a stored city, then sends store city/ward separately from keyword with URL-only filters', async () => {
-  const all = harness('/rent', true); await all.settle();
-  assert.equal(all.calls.length, 0, 'No nationwide public search without a stored city');
-  assert.equal(all.find(n => n.type === 'button' && /Phường\/Xã/.test(all.label(n))), null, 'ward picker lives in global header');
+test('rent page sends stored city and ward separately from keyword and URL filters', async () => {
   const selected = harness('/rent?q=ban+công&minPrice=10&maxPrice=30&category=house&areaRange=50_80', true, undefined, HCM);
   await selected.settle();
+  assert.equal(selected.find(n => n.type === 'button' && /Phường\/Xã/.test(selected.label(n))), null, 'ward picker lives in global header');
   const request = selected.calls.at(-1);
   assert.equal(request.cityId, '12'); assert.equal(request.wardId, '24332'); assert.equal(request.keyword, 'ban công');
   assert.equal(request.priceMin, 10_000_000); assert.equal(request.priceMax, 30_000_000); assert.equal(request.category, 'HOUSE'); assert.equal(request.areaMin, 50);

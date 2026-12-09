@@ -105,8 +105,8 @@ export default function Header() {
       : selectedProvinceName;
 
   useEffect(() => {
-    dispatch(hydrateLocation(authenticated));
-  }, [authenticated, dispatch]);
+    dispatch(hydrateLocation());
+  }, [dispatch]);
 
   // Close dropdown when clicking outside
   useEffect(() => {

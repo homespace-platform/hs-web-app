@@ -201,6 +201,10 @@ interface ChatWindowProps {
   onDismissPendingListing?: () => void;
   isSidebarCollapsed?: boolean;
   onToggleSidebar?: () => void;
+  /** Compact floating mini-chat mode: basic messaging up to file attachments, no call buttons or details drawer. */
+  compactMode?: boolean;
+  /** Extra action buttons rendered in the conversation header (e.g. expand to full /chat page). */
+  headerExtraActions?: React.ReactNode;
 }
 
 export default function ChatWindow({
@@ -217,6 +221,8 @@ export default function ChatWindow({
   onDismissPendingListing,
   isSidebarCollapsed,
   onToggleSidebar,
+  compactMode = false,
+  headerExtraActions,
 }: ChatWindowProps) {
   const { deleteConversation } = useChatDemo();
   const { confirm, dialog: confirmDialog } = useActionDialog();
@@ -438,10 +444,10 @@ export default function ChatWindow({
     <div className="relative flex h-full flex-1 overflow-hidden bg-background">
       <div className="flex min-w-0 flex-1 flex-col">
       {/* 1. Chat Header */}
-      <div className="h-16 px-4 border-b border-border flex items-center justify-between bg-card/80 backdrop-blur-sm shrink-0 z-10">
+      <div className={`${compactMode ? "h-13 px-3" : "h-16 px-4"} border-b border-border flex items-center justify-between bg-card/80 backdrop-blur-sm shrink-0 z-10`}>
         <div className="flex items-center gap-2 sm:gap-3 min-w-0">
           {/* Sidebar Expand Button (Only visible when sidebar is collapsed) */}
-          {onToggleSidebar && isSidebarCollapsed && (
+          {!compactMode && onToggleSidebar && isSidebarCollapsed && (
             <button
               type="button"
               onClick={onToggleSidebar}
@@ -477,7 +483,7 @@ export default function ChatWindow({
 
         {/* Header Action Buttons */}
         <div className="flex items-center gap-1 sm:gap-1.5 text-muted-foreground">
-          {!isAi && (
+          {!isAi && !compactMode && (
             <>
               <button
                 type="button"
@@ -501,7 +507,7 @@ export default function ChatWindow({
               </button>
             </>
           )}
-          {!isAi && (
+          {!isAi && !compactMode && (
             <button
               type="button"
               onClick={() => setIsDetailsOpen((open) => !open)}
@@ -517,11 +523,12 @@ export default function ChatWindow({
               <Info className="w-4 h-4" />
             </button>
           )}
+          {headerExtraActions}
         </div>
       </div>
 
       {/* 2. Messages Feed */}
-      <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
+      <div data-listing-preview-scope="" className={`flex-1 overflow-y-auto overscroll-contain ${compactMode ? "p-3 space-y-3" : "p-4 sm:p-6 space-y-4"}`}>
         {conversation.messages.map((msg, index) => {
           const isMe = currentUserId
             ? msg.senderId === currentUserId
@@ -606,6 +613,9 @@ export default function ChatWindow({
                         </div>
                         <Link
                           href={listingDetailPath(msg.listingCard.id)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          prefetch={false}
                           className="px-2.5 py-1.5 rounded-lg bg-primary/10 hover:bg-primary/20 text-primary text-[11px] font-semibold shrink-0 transition-colors flex items-center gap-1"
                         >
                           <span>Xem</span>
@@ -621,13 +631,15 @@ export default function ChatWindow({
                           <span>{call.mode === "video" ? "Gọi video" : "Gọi thoại"} {outgoingCall ? "đi" : "đến"}</span>
                         </div>
                         <p className="mt-1 text-muted-foreground">{callOutcome(call, outgoingCall) || msg.content}</p>
-                        <button
-                          type="button"
-                          onClick={() => onStartCall(conversation.id, call.mode === "audio" ? "voice" : "video", conversation.userName)}
-                          className="mt-2 w-full rounded-lg bg-primary/10 px-3 py-1.5 font-semibold text-primary hover:bg-primary/20"
-                        >
-                          Gọi lại
-                        </button>
+                        {!compactMode && (
+                          <button
+                            type="button"
+                            onClick={() => onStartCall(conversation.id, call.mode === "audio" ? "voice" : "video", conversation.userName)}
+                            className="mt-2 w-full rounded-lg bg-primary/10 px-3 py-1.5 font-semibold text-primary hover:bg-primary/20"
+                          >
+                            Gọi lại
+                          </button>
+                        )}
                       </div>
                     ) : msg.content && <div
                       className={`relative px-4 py-2.5 rounded-2xl text-xs sm:text-sm leading-relaxed shadow-2xs transition-all ${
@@ -730,7 +742,7 @@ export default function ChatWindow({
       </div>
 
       {/* 4. Quick Suggestion Chips (Đồng bộ với AiChatWindow) */}
-      <div className="px-3 sm:px-4 py-2 border-t border-border/60 bg-muted/20 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+      {!compactMode && <div className="px-3 sm:px-4 py-2 border-t border-border/60 bg-muted/20 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
         <span className="text-[11px] text-muted-foreground font-medium shrink-0 flex items-center gap-1 pl-1">
           <span>Gợi ý:</span>
         </span>
@@ -770,10 +782,10 @@ export default function ChatWindow({
         >
           Tiền cọc & Thời hạn thuê
         </button>
-      </div>
+      </div>}
 
       {/* 5. Message Input Bar */}
-      <div className="p-3 sm:p-4 border-t border-border bg-card">
+      <div className={`${compactMode ? "p-2.5" : "p-3 sm:p-4"} border-t border-border bg-card`}>
         <form onSubmit={handleSend} aria-busy={isSending} className="flex flex-col gap-1.5">
           {pendingListing && !isAi && (
             <div className="flex items-center gap-2 self-start rounded-full border border-primary/30 bg-primary/5 py-1 pl-3 pr-1 text-xs text-foreground">
@@ -891,16 +903,18 @@ export default function ChatWindow({
           </div>
 
           {/* Bottom Hint */}
-          <div className="flex items-center justify-end px-1">
-            <span className="text-[10px] text-muted-foreground/60">
-              Enter để gửi • Shift + Enter xuống dòng
-            </span>
-          </div>
+          {!compactMode && (
+            <div className="flex items-center justify-end px-1">
+              <span className="text-[10px] text-muted-foreground/60">
+                Enter để gửi • Shift + Enter xuống dòng
+              </span>
+            </div>
+          )}
         </form>
       </div>
       </div>
 
-      {isDetailsOpen && !isAi && (
+      {!compactMode && isDetailsOpen && !isAi && (
         <>
           <button
             type="button"

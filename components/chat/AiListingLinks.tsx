@@ -7,7 +7,7 @@ import { listingDetailPath } from "@/lib/listing-detail-access";
 /** Reused results: a compact link per listing, opening the detail page in a new tab like a card. */
 export default function AiListingLinks({ listingIds, positions }: { listingIds: string[]; positions?: Record<string, number> }) {
   if (!listingIds.length) return null;
-  return <p className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground" aria-label="Tin đã hiển thị trước đó">
+  return <p data-listing-preview-scope="" className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground" aria-label="Tin đã hiển thị trước đó">
     <span>Tin đã xem ở trên:</span>
     {listingIds.map((id, index) => (
       <Link key={id} href={listingDetailPath(id)} target="_blank" rel="noopener noreferrer" prefetch={false}

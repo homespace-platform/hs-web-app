@@ -1,15 +1,217 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import Image from "next/image";
 import Link from "next/link";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { ArrowUpRight, ImageOff } from "lucide-react";
+import { ArrowUpRight, ImageOff, Table2, X } from "lucide-react";
 import { formatHousingWording } from "@/lib/housing-wording";
 
 const LISTING_HREF = /^\/rent\/[0-9a-fA-F-]{36}$/;
+const LISTING_MARKDOWN_LINK = /\[([^\]]+)\]\((\/rent\/[0-9a-fA-F-]{36})(?:\s+"([^"]*)")?\)/;
 const SAFE_IMAGE = /^https:\/\/[^\s<>()"'\\]+$/;
+const TABLE_SEPARATOR_ROW = /^\s*\|(?:\s*:?-{3,}:?\s*\|)+\s*$/;
+
+type MarkdownSegment =
+  | { type: "text"; content: string }
+  | { type: "table"; markdown: string };
+
+type CompactTableListing = {
+  label: string;
+  href: string;
+  title: string;
+  price?: string;
+  area?: string;
+};
+
+function splitMarkdownCells(row: string): string[] {
+  const trimmed = row.trim();
+  const stripped = trimmed.replace(/^\|/, "").replace(/\|$/, "");
+  return stripped.split("|").map((cell) => cell.trim());
+}
+
+function splitMarkdownTables(content: string): MarkdownSegment[] {
+  const lines = content.split(/\r?\n/);
+  const segments: MarkdownSegment[] = [];
+  let textBuffer: string[] = [];
+
+  const flushText = () => {
+    const joined = textBuffer
+      .filter((line) => line.trim() !== "Bấm tên hoặc ảnh để xem chi tiết tin.")
+      .join("\n")
+      .trim();
+    textBuffer = [];
+    if (joined) segments.push({ type: "text", content: joined });
+  };
+
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i];
+    const next = lines[i + 1];
+    if (line.trim().startsWith("|") && next && TABLE_SEPARATOR_ROW.test(next)) {
+      flushText();
+      const tableLines: string[] = [line, next];
+      i += 2;
+      while (i < lines.length && lines[i].trim().startsWith("|")) {
+        tableLines.push(lines[i]);
+        i += 1;
+      }
+      segments.push({ type: "table", markdown: tableLines.join("\n") });
+      continue;
+    }
+    textBuffer.push(line);
+    i += 1;
+  }
+  flushText();
+  return segments;
+}
+
+function extractTableListings(markdown: string): CompactTableListing[] {
+  const lines = markdown.split(/\r?\n/).filter((l) => l.trim().startsWith("|"));
+  if (lines.length < 2) return [];
+  const headers = splitMarkdownCells(lines[0]);
+  const bodyRows = lines.slice(2).map(splitMarkdownCells);
+
+  const findRow = (matcher: RegExp) =>
+    bodyRows.find((cells) => cells[0] && matcher.test(cells[0].replace(/\*/g, "").trim()));
+
+  const titleRow = findRow(/^tiêu đề$/i);
+  const priceRow = findRow(/^giá thuê$/i);
+  const areaRow = findRow(/^diện tích$/i);
+
+  const items: CompactTableListing[] = [];
+  headers.forEach((cell, colIdx) => {
+    const match = cell.match(LISTING_MARKDOWN_LINK);
+    if (!match) return;
+    const label = match[1].trim();
+    const href = match[2];
+    const linkTitle = (match[3] || "").trim();
+    const rowTitle = (titleRow?.[colIdx] || "").trim();
+    const rawPrice = (priceRow?.[colIdx] || "").replace(/\*/g, "").trim();
+    const rawArea = (areaRow?.[colIdx] || "").replace(/\*/g, "").trim();
+    const cleanMeta = (v: string) => (v && v !== "—" && v !== "Chưa rõ" ? v : undefined);
+
+    items.push({
+      label,
+      href,
+      title: cleanMeta(rowTitle) || cleanMeta(linkTitle) || label,
+      price: cleanMeta(rawPrice),
+      area: cleanMeta(rawArea),
+    });
+  });
+
+  return items;
+}
+
+function CompactTableBlock({ markdown }: { markdown: string }) {
+  const listings = useMemo(() => extractTableListings(markdown), [markdown]);
+  const [modalOpen, setModalOpen] = useState(false);
+
+  const closeModal = useCallback(() => {
+    setModalOpen(false);
+  }, []);
+
+  useEffect(() => {
+    if (!modalOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") closeModal();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [modalOpen, closeModal]);
+
+  return (
+    <div className="my-2 space-y-2">
+      {listings.length > 0 && (
+        <ul className="space-y-1.5 pl-0 list-none">
+          {listings.map((item) => {
+            const meta = [item.price, item.area].filter(Boolean).join(" · ");
+            const displayLabel =
+              item.title && item.title !== item.label ? `${item.label}: ${item.title}` : item.label;
+            return (
+              <li
+                key={item.href}
+                className="rounded-xl border border-border/70 bg-muted/30 px-2.5 py-2 text-xs leading-snug"
+              >
+                <Link
+                  href={item.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  prefetch={false}
+                  title={item.title}
+                  className="group/listing inline-flex items-start gap-1 font-semibold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-primary"
+                >
+                  <span className="break-words">{displayLabel}</span>
+                  <ArrowUpRight className="mt-0.5 size-3.5 shrink-0 opacity-80 group-hover/listing:translate-x-0.5 transition-transform" aria-hidden="true" />
+                </Link>
+                {meta && (
+                  <p className="mt-0.5 text-[11px] text-muted-foreground">{meta}</p>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      <div>
+        <button
+          type="button"
+          onClick={() => setModalOpen(true)}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-primary/30 bg-primary/5 px-2.5 py-1.5 text-xs font-semibold text-primary transition-colors hover:bg-primary/15 cursor-pointer"
+          title="Mở bảng so sánh đầy đủ"
+        >
+          <Table2 className="size-3.5 shrink-0" />
+          <span>Bảng so sánh</span>
+        </button>
+      </div>
+
+      {modalOpen && typeof document !== "undefined" && createPortal(
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Bảng so sánh chi tiết"
+          onClick={closeModal}
+          style={{ zIndex: 1000 }}
+          className="fixed inset-0 flex items-center justify-center bg-black/50 p-3 sm:p-5 backdrop-blur-[2px] animate-in fade-in-0 duration-150"
+        >
+          <div
+            onClick={(event) => event.stopPropagation()}
+            className="flex max-h-[84vh] w-[min(900px,95vw)] flex-col overflow-hidden rounded-2xl border border-border bg-background shadow-2xl animate-in zoom-in-95 duration-150"
+          >
+            <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border bg-card px-4 py-3">
+              <div className="flex items-center gap-2">
+                <span className="inline-flex size-8 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                  <Table2 className="size-4" />
+                </span>
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-primary">
+                    So sánh chi tiết
+                  </p>
+                  <p className="text-sm font-bold text-foreground">Bảng so sánh</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={closeModal}
+                aria-label="Đóng bảng so sánh"
+                title="Đóng (Esc)"
+                className="inline-flex size-8 items-center justify-center rounded-xl border border-border bg-background text-muted-foreground transition-colors hover:bg-muted hover:text-foreground cursor-pointer"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+            <div className="flex-1 min-h-0 overflow-auto overscroll-contain p-4">
+              <AiMarkdownMessage content={markdown} />
+            </div>
+          </div>
+        </div>,
+        document.body,
+      )}
+    </div>
+  );
+}
 
 type MarkdownNode = { type: string; value?: string; children?: MarkdownNode[] };
 // GFM table cells need explicit line breaks for multiple POIs. Convert ONLY a
@@ -44,14 +246,40 @@ function TableImage({ src, alt }: { src: string; alt: string }) {
 interface AiMarkdownMessageProps {
   content: string;
   className?: string;
+  /** In mini floating chat: render tables as a compact link list + "Bảng so sánh" modal trigger. */
+  compactTables?: boolean;
 }
 
 export default function AiMarkdownMessage({
   content,
   className = "",
+  compactTables = false,
 }: AiMarkdownMessageProps) {
+  const segments = useMemo(
+    () => (compactTables ? splitMarkdownTables(content) : null),
+    [compactTables, content],
+  );
+
+  if (compactTables && segments && segments.some((seg) => seg.type === "table")) {
+    return (
+      <div
+        data-listing-preview-scope=""
+        className={`ai-markdown-content leading-relaxed text-xs sm:text-sm text-foreground break-words space-y-2 ${className}`}
+      >
+        {segments.map((seg, idx) =>
+          seg.type === "table" ? (
+            <CompactTableBlock key={`tbl-${idx}`} markdown={seg.markdown} />
+          ) : (
+            <AiMarkdownMessage key={`txt-${idx}`} content={seg.content} />
+          ),
+        )}
+      </div>
+    );
+  }
+
   return (
     <div
+      data-listing-preview-scope=""
       className={`ai-markdown-content leading-relaxed text-xs sm:text-sm text-foreground break-words ${className}`}
     >
       <ReactMarkdown

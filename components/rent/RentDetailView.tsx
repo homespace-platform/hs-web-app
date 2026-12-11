@@ -155,6 +155,8 @@ export interface RentDetailViewProps {
   showLandlordContact?: boolean;
   /** Public detail page only: enables the AI price comparison block. */
   priceListing?: ListingDetailResponse | null;
+  /** Read-only hover preview modal: hides all interactive action buttons & extra panels, scroll only. */
+  previewMode?: boolean;
 }
 
 export default function RentDetailView({
@@ -164,6 +166,7 @@ export default function RentDetailView({
   sidebarActions,
   showLandlordContact = true,
   priceListing = null,
+  previewMode = false,
 }: RentDetailViewProps) {
   const provinceCode = property.provinceCode ?? "";
   const provinceName = property.provinceName ?? property.city;
@@ -194,10 +197,11 @@ export default function RentDetailView({
   const acceptsNewRequests = property.status === "PUBLISHED";
   const publicListing = acceptsNewRequests || property.status === "RESERVED";
 
-  const [descExpanded, setDescExpanded] = useState(false);
+  const [descExpanded, setDescExpanded] = useState(previewMode);
+  const [failedPreviewImages, setFailedPreviewImages] = useState<Record<string, boolean>>({});
   // Header is h-20 (80px); stick 16px below it.
   const [setAsideEl, asideTop] = useStickyTop<HTMLDivElement>(96);
-  const showVisitorCta = !(isOwner || !showLandlordContact);
+  const showVisitorCta = !previewMode && !(isOwner || !showLandlordContact);
   const [quickMessage, setQuickMessage] = useState("");
   const [isBookingModalOpen, setIsBookingModalOpen] = useState(false);
   const [hasActiveBooking, setHasActiveBooking] = useState(false);
@@ -209,11 +213,11 @@ export default function RentDetailView({
   const [negotiation, setNegotiation] = useState<PriceNegotiationResponse | null>(null);
   const [negotiationNow, setNegotiationNow] = useState(() => Date.now());
   const [cancellingNegotiation, setCancellingNegotiation] = useState(false);
-  const showNegotiation = isNegotiable && acceptsNewRequests && !isOwner;
+  const showNegotiation = !previewMode && isNegotiable && acceptsNewRequests && !isOwner;
   const currentPriceVnd = Math.round(property.priceMillion * 1_000_000);
 
   React.useEffect(() => {
-    if (!authenticated || !property?.id || !showNegotiation) return;
+    if (previewMode || !authenticated || !property?.id || !showNegotiation) return;
     let active = true;
     priceNegotiationService.getMyByListing(property.id).then((n) => {
       if (!active) return;
@@ -257,7 +261,7 @@ export default function RentDetailView({
   // From an accepted price proposal: ?action=rental-request opens the request form once, after the profile is known.
   const autoRequestDone = React.useRef(false);
   React.useEffect(() => {
-    if (autoRequestDone.current || !authenticated || !profile) return;
+    if (previewMode || autoRequestDone.current || !authenticated || !profile) return;
     const url = new URL(window.location.href);
     if (url.searchParams.get("action") !== "rental-request") return;
     autoRequestDone.current = true;
@@ -276,7 +280,7 @@ export default function RentDetailView({
   };
 
   React.useEffect(() => {
-    if (authenticated && property?.id) {
+    if (!previewMode && authenticated && property?.id) {
       appointmentService.getMyBookingByListing(property.id).then((b) => {
         setHasActiveBooking(Boolean(b && ["PENDING", "CONFIRMED"].includes(b.status)));
       }).catch(() => { });
@@ -377,23 +381,71 @@ export default function RentDetailView({
       {alertBanner}
 
       {/* Top grid: gallery | overview + actions | secondary card */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <div className="min-w-0 lg:col-span-7 lg:row-start-1">
-          <MediaGallery
-            title={property.title}
-            mediaItems={
-              property.mediaItems && property.mediaItems.length > 0
-                ? property.mediaItems
-                : property.images.map((img) => ({ type: "image", url: img }))
-            }
-          />
+      <div className={previewMode ? "space-y-5" : "grid grid-cols-1 lg:grid-cols-12 gap-6 items-start"}>
+        <div className={previewMode ? "min-w-0 pointer-events-none select-none" : "min-w-0 lg:col-span-7 lg:row-start-1"}>
+          {previewMode ? (
+            <div className="space-y-2">
+              {(() => {
+                const imgs = (property.mediaItems && property.mediaItems.length > 0
+                  ? property.mediaItems.filter((m) => m.type === "image").map((m) => m.url)
+                  : property.images
+                ).filter((url): url is string => Boolean(url) && !failedPreviewImages[url]);
+                if (!imgs.length) {
+                  return (
+                    <div className="flex h-44 items-center justify-center rounded-2xl border border-border bg-muted/60 text-sm text-muted-foreground">
+                      Chưa tải được ảnh tin đăng
+                    </div>
+                  );
+                }
+                return (
+                  <>
+                    <div className="relative aspect-[16/9] w-full overflow-hidden rounded-2xl border border-border bg-muted">
+                      <Image
+                        src={imgs[0]}
+                        alt={property.title}
+                        fill
+                        unoptimized
+                        onError={() => setFailedPreviewImages((prev) => ({ ...prev, [imgs[0]]: true }))}
+                        className="object-cover"
+                      />
+                    </div>
+                    {imgs.length > 1 && (
+                      <div className="grid grid-cols-4 gap-2">
+                        {imgs.slice(1, 5).map((url, idx) => (
+                          <div key={url} className="relative aspect-[4/3] overflow-hidden rounded-xl border border-border bg-muted">
+                            <Image
+                              src={url}
+                              alt={`${property.title} ${idx + 2}`}
+                              fill
+                              unoptimized
+                              onError={() => setFailedPreviewImages((prev) => ({ ...prev, [url]: true }))}
+                              className="object-cover"
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </>
+                );
+              })()}
+            </div>
+          ) : (
+            <MediaGallery
+              title={property.title}
+              mediaItems={
+                property.mediaItems && property.mediaItems.length > 0
+                  ? property.mediaItems
+                  : property.images.map((img) => ({ type: "image", url: img }))
+              }
+            />
+          )}
         </div>
 
         {/* Right column: overview card (+ actions) */}
         <div
-          ref={setAsideEl}
-          style={{ top: asideTop }}
-          className="min-w-0 space-y-4 lg:col-span-5 lg:col-start-8 lg:row-start-1 lg:row-span-2 lg:sticky lg:self-start"
+          ref={previewMode ? undefined : setAsideEl}
+          style={previewMode ? undefined : { top: asideTop }}
+          className={previewMode ? "min-w-0 space-y-4" : "min-w-0 space-y-4 lg:col-span-5 lg:col-start-8 lg:row-start-1 lg:row-span-2 lg:sticky lg:self-start"}
         >
           {/* Overview */}
           <section
@@ -428,14 +480,26 @@ export default function RentDetailView({
             </div>
             <div className="mt-2 flex flex-wrap items-center gap-2">
               {wardLabel && (
-                <Link href={wardHref} className={locationChipClass}>
-                  {wardLabel}
-                </Link>
+                previewMode ? (
+                  <span className="inline-flex items-center rounded-full border border-border bg-muted/40 px-2.5 py-1 text-xs font-medium text-muted-foreground">
+                    {wardLabel}
+                  </span>
+                ) : (
+                  <Link href={wardHref} className={locationChipClass}>
+                    {wardLabel}
+                  </Link>
+                )
               )}
               {provinceCode && provinceLabel && (
-                <Link href={provinceHref} className={locationChipClass}>
-                  {provinceLabel}
-                </Link>
+                previewMode ? (
+                  <span className="inline-flex items-center rounded-full border border-border bg-muted/40 px-2.5 py-1 text-xs font-medium text-muted-foreground">
+                    {provinceLabel}
+                  </span>
+                ) : (
+                  <Link href={provinceHref} className={locationChipClass}>
+                    {provinceLabel}
+                  </Link>
+                )
               )}
             </div>
 
@@ -464,7 +528,7 @@ export default function RentDetailView({
             </div>
 
             {/* The AI price route needs a login (gateway rule), so visitors are skipped instead of sending a request that would be rejected. */}
-            {authenticated && priceListing && <PriceCompareBlock listing={priceListing} />}
+            {!previewMode && authenticated && priceListing && <PriceCompareBlock listing={priceListing} />}
 
             {/* Quick Metrics */}
             <div className="mt-5 grid grid-cols-3 gap-2">
@@ -700,7 +764,7 @@ export default function RentDetailView({
               </div>
             )}
           </section>
-          {!showVisitorCta && (
+          {!showVisitorCta && !previewMode && (
             /* Khi là bài đăng của bản thân: Bỏ card liên hệ, hiện thông tin chính chủ & nút quản lý */
             <div className="rounded-2xl border border-primary/20 bg-primary/5 p-5 shadow-xs space-y-4">
               <div className="flex items-center gap-3">
@@ -853,7 +917,7 @@ export default function RentDetailView({
         </div>
 
         {/* Sections: left column under the gallery (mobile: after the right column) */}
-        <div className="min-w-0 space-y-6 lg:col-span-7 lg:col-start-1 lg:row-start-2">
+        <div className={previewMode ? "min-w-0 space-y-5" : "min-w-0 space-y-6 lg:col-span-7 lg:col-start-1 lg:row-start-2"}>
           {/* Categorized Detail Sections */}
           {detailSections.map((section, idx) => (
             <SectionCard key={idx} title={section.title} icon={Layers}>
@@ -976,7 +1040,7 @@ export default function RentDetailView({
               >
                 {property.description}
               </div>
-              {property.description.length > 600 && (
+              {!previewMode && property.description.length > 600 && (
                 <button
                   type="button"
                   aria-expanded={descExpanded}
@@ -989,13 +1053,15 @@ export default function RentDetailView({
             </SectionCard>
           )}
 
-          <NearbyPlacesPanel listingId={property.id}
-            latitude={listingAddress?.latitude}
-            longitude={listingAddress?.longitude} />
+          {!previewMode && (
+            <NearbyPlacesPanel listingId={property.id}
+              latitude={listingAddress?.latitude}
+              longitude={listingAddress?.longitude} />
+          )}
         </div>
       </div>
 
-      {showVisitorCta && (
+      {!previewMode && showVisitorCta && (
         <div className="lg:hidden fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 backdrop-blur px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex items-center justify-between gap-3 shadow-[0_-4px_16px_rgba(0,0,0,0.06)]">
           <p className="min-w-0 font-heading text-lg font-bold text-primary tabular-nums truncate">
             {formatPrice(property.priceMillion)}
@@ -1011,75 +1077,79 @@ export default function RentDetailView({
       )}
 
 
-      {/* Modal Đặt lịch xem nhà */}
-      {isNegotiationOpen && (
-        <ProposePriceDialog
-          listingId={property.id}
-          listingTitle={property.title}
-          currentPrice={currentPriceVnd}
-          onClose={() => setIsNegotiationOpen(false)}
-          onCreated={(created) => { setIsNegotiationOpen(false); setNegotiation(created); setNegotiationNow(Date.now()); }}
-        />
-      )}
-      <BookingAppointmentModal
-        isOpen={isBookingModalOpen}
-        onClose={() => {
-          setIsBookingModalOpen(false);
-          if (authenticated && property?.id) {
-            appointmentService.getMyBookingByListing(property.id).then((b) => {
-              setHasActiveBooking(Boolean(b && ["PENDING", "CONFIRMED"].includes(b.status)));
-            }).catch(() => { });
-          }
-        }}
-        listingId={property.id}
-        listingTitle={property.title}
-        listingAddress={property.location}
-        listingPrice={property.priceMillion * 1_000_000}
-        listingThumbnail={property.images?.[0] || null}
-        ownerId={property.ownerId || property.landlord?.id}
-      />
+      {!previewMode && (
+        <>
+          {/* Modal Đặt lịch xem nhà */}
+          {isNegotiationOpen && (
+            <ProposePriceDialog
+              listingId={property.id}
+              listingTitle={property.title}
+              currentPrice={currentPriceVnd}
+              onClose={() => setIsNegotiationOpen(false)}
+              onCreated={(created) => { setIsNegotiationOpen(false); setNegotiation(created); setNegotiationNow(Date.now()); }}
+            />
+          )}
+          <BookingAppointmentModal
+            isOpen={isBookingModalOpen}
+            onClose={() => {
+              setIsBookingModalOpen(false);
+              if (authenticated && property?.id) {
+                appointmentService.getMyBookingByListing(property.id).then((b) => {
+                  setHasActiveBooking(Boolean(b && ["PENDING", "CONFIRMED"].includes(b.status)));
+                }).catch(() => { });
+              }
+            }}
+            listingId={property.id}
+            listingTitle={property.title}
+            listingAddress={property.location}
+            listingPrice={property.priceMillion * 1_000_000}
+            listingThumbnail={property.images?.[0] || null}
+            ownerId={property.ownerId || property.landlord?.id}
+          />
 
-      {/* Modal Gửi yêu cầu thuê nhà */}
-      <RentalRequestModal
-        isOpen={isRentalModalOpen}
-        onClose={() => {
-          setIsRentalModalOpen(false);
-          if (authenticated && property?.id) {
-            rentalRequestService.getMyRequestByListing(property.id).then((r) => {
-              setActiveRentalRequest(r);
-            }).catch(() => { });
-          }
-        }}
-        listingId={property.id}
-        listingTitle={property.title}
-        listingAddress={property.location}
-        listingPrice={property.priceMillion * 1_000_000}
-        depositType={
-          (property.depositType as DepositType | undefined) ||
-          (property.details?.depositType as DepositType | undefined) ||
-          (pricing?.depositType as DepositType | undefined)
-        }
-        listingDepositAmount={
-          property.depositAmount ??
-          (typeof property.details?.depositAmount === "number"
-            ? property.details.depositAmount
-            : undefined) ??
-          (typeof pricing?.depositAmount === "number" ? pricing.depositAmount : undefined)
-        }
-        depositMonths={
-          property.depositMonths ??
-          (typeof property.details?.depositMonths === "number"
-            ? property.details.depositMonths
-            : undefined) ??
-          (typeof pricing?.depositMonths === "number" ? pricing.depositMonths : undefined)
-        }
-        listingThumbnail={property.images?.[0] || null}
-        minimumLeaseMonths={Number(property.details?.minimumLeaseMonths) || 6}
-        listingMaxOccupants={typeof property.details?.maxOccupants === "number" ? property.details.maxOccupants : null}
-        onSuccess={(req) => {
-          setActiveRentalRequest(req);
-        }}
-      />
+          {/* Modal Gửi yêu cầu thuê nhà */}
+          <RentalRequestModal
+            isOpen={isRentalModalOpen}
+            onClose={() => {
+              setIsRentalModalOpen(false);
+              if (authenticated && property?.id) {
+                rentalRequestService.getMyRequestByListing(property.id).then((r) => {
+                  setActiveRentalRequest(r);
+                }).catch(() => { });
+              }
+            }}
+            listingId={property.id}
+            listingTitle={property.title}
+            listingAddress={property.location}
+            listingPrice={property.priceMillion * 1_000_000}
+            depositType={
+              (property.depositType as DepositType | undefined) ||
+              (property.details?.depositType as DepositType | undefined) ||
+              (pricing?.depositType as DepositType | undefined)
+            }
+            listingDepositAmount={
+              property.depositAmount ??
+              (typeof property.details?.depositAmount === "number"
+                ? property.details.depositAmount
+                : undefined) ??
+              (typeof pricing?.depositAmount === "number" ? pricing.depositAmount : undefined)
+            }
+            depositMonths={
+              property.depositMonths ??
+              (typeof property.details?.depositMonths === "number"
+                ? property.details.depositMonths
+                : undefined) ??
+              (typeof pricing?.depositMonths === "number" ? pricing.depositMonths : undefined)
+            }
+            listingThumbnail={property.images?.[0] || null}
+            minimumLeaseMonths={Number(property.details?.minimumLeaseMonths) || 6}
+            listingMaxOccupants={typeof property.details?.maxOccupants === "number" ? property.details.maxOccupants : null}
+            onSuccess={(req) => {
+              setActiveRentalRequest(req);
+            }}
+          />
+        </>
+      )}
     </div>
   );
 }

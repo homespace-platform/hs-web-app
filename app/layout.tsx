@@ -4,6 +4,7 @@ import "@fontsource-variable/montserrat";
 import NextTopLoader from "nextjs-toploader";
 import Providers from "@/components/auth/Providers";
 import FloatingChatButton from "@/components/chat/FloatingChatButton";
+import ListingHoverPreviewProvider from "@/components/rent/ListingHoverPreviewProvider";
 import PrivacyNotice from "@/components/layout/PrivacyNotice";
 import "./globals.css";
 
@@ -57,6 +58,7 @@ export default function RootLayout({
           {children}
           <PrivacyNotice />
           <FloatingChatButton />
+          <ListingHoverPreviewProvider />
         </Providers>
       </body>
     </html>

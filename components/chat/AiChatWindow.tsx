@@ -38,8 +38,8 @@ interface AiChatWindowProps {
   isLoadingHistory?: boolean;
   isSidebarCollapsed?: boolean;
   onToggleSidebar?: () => void;
-  /** Only dimensions change; both sizes render the same chat UI. */
-  size?: "full" | "compact";
+  /** Only dimensions change; full/compact/mini render the same chat UI. */
+  size?: "full" | "compact" | "mini";
   headerActions?: React.ReactNode;
   onToggleCollapse?: () => void;
   regionId?: string;
@@ -83,7 +83,8 @@ export default function AiChatWindow({
   const messages = useMemo(() => session?.messages || [], [session?.messages]);
   const listingSplit = useMemo(() => splitCardsAndLinks(messages), [messages]);
   const isNewSession = messages.length === 0;
-  const compact = size === "compact";
+  const mini = size === "mini";
+  const compact = size === "compact" || mini;
   const questions = useMemo(() => suggestedQuestions(messages), [messages]);
 
   const fillDraft = (text: string) => {
@@ -142,10 +143,10 @@ export default function AiChatWindow({
   const pageColumn = compact ? "max-w-3xl mx-auto" : `w-full max-w-5xl mx-auto ${pageGutter}`;
 
   return (
-    <div className={`flex min-w-0 flex-col bg-background overflow-hidden ${compact ? "w-full" : "flex-1 min-h-0 h-full"}`}>
+    <div className={`flex min-w-0 flex-col bg-background overflow-hidden ${size === "compact" ? "w-full" : "flex-1 min-h-0 h-full"}`}>
       {isGuest && <GuestAiLoginDialog />}
       {/* 1. Header */}
-      <div className="min-h-16 gap-2 px-3 py-2 sm:px-4 border-b border-border flex items-center justify-between bg-card/80 backdrop-blur-sm shrink-0 z-10">
+      <div className={`${mini ? "min-h-13 px-3 py-1.5" : "min-h-16 px-3 py-2 sm:px-4"} gap-2 border-b border-border flex items-center justify-between bg-card/80 backdrop-blur-sm shrink-0 z-10`}>
         <div className="flex items-center gap-2 sm:gap-3 min-w-0">
           {/* Sidebar Expand Button (Only visible when sidebar is collapsed) */}
           {onToggleSidebar && isSidebarCollapsed && (
@@ -216,14 +217,14 @@ export default function AiChatWindow({
       </div>
 
       {/* Keep the complete shared UI mounted when home collapses, including drafts. */}
-      <div id={regionId} inert={!isVisible} aria-hidden={!isVisible} className={`grid min-h-0 ${compact ? "" : "flex-1"} ${onToggleCollapse ? "transition-[grid-template-rows,opacity] duration-500 ease-out motion-reduce:transition-none" : ""} ${isVisible ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}>
+      <div id={regionId} inert={!isVisible} aria-hidden={!isVisible} className={`grid min-h-0 ${size === "compact" ? "" : "flex-1"} ${onToggleCollapse ? "transition-[grid-template-rows,opacity] duration-500 ease-out motion-reduce:transition-none" : ""} ${isVisible ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}>
       <div className="min-h-0 overflow-hidden">
-      <div className={`flex min-h-0 flex-col ${compact ? "h-[min(560px,65svh)] min-h-80" : "h-full"}`}>
+      <div className={`flex min-h-0 flex-col ${size === "compact" ? "h-[min(560px,65svh)] min-h-80" : "h-full"}`}>
       {bodyOverride ?? <>
       {notice}
 
       {/* 2. Chat Stream Area */}
-      <div ref={streamRef} role="log" aria-label="Hội thoại với HomeSpace AI" aria-busy={isSending} className={`flex-1 min-h-0 overflow-y-auto overscroll-contain ${compact ? "p-3 sm:p-5" : "py-5"}`}>
+      <div ref={streamRef} role="log" aria-label="Hội thoại với HomeSpace AI" aria-busy={isSending} className={`flex-1 min-h-0 overflow-y-auto overscroll-contain ${mini ? "p-3" : compact ? "p-3 sm:p-5" : "py-5"}`}>
         {isLoadingHistory ? (
           <div className="h-full flex items-center justify-center text-sm text-muted-foreground">
             Đang tải cuộc trò chuyện...
@@ -296,7 +297,7 @@ export default function AiChatWindow({
                     }`}
                   >
                     <div className={isUser ? "whitespace-pre-wrap leading-relaxed text-xs sm:text-sm" : "leading-relaxed text-xs sm:text-sm"}>
-                      {isUser ? msg.content : <AiMarkdownMessage content={msg.content} />}
+                      {isUser ? msg.content : <AiMarkdownMessage content={msg.content} compactTables={mini} />}
                     </div>
                     {!isUser && (listingSplit.get(msg.id)?.cards.length ?? 0) > 0 && <AiListingCards listingIds={listingSplit.get(msg.id)!.cards} positions={msg.listingPositions} />}
                     {!isUser && (listingSplit.get(msg.id)?.links.length ?? 0) > 0 && <AiListingLinks listingIds={listingSplit.get(msg.id)!.links} positions={msg.listingPositions} />}
@@ -393,7 +394,7 @@ export default function AiChatWindow({
 
       {/* 4. Bottom Message Input Bar */}
       <div className="shrink-0 border-t border-border bg-card">
-        <form onSubmit={handleSend} className={`flex flex-col gap-1.5 py-3 sm:py-4 ${compact ? "px-3 sm:px-4" : pageColumn}`}>
+        <form onSubmit={handleSend} className={`flex flex-col gap-1.5 ${mini ? "p-2.5" : compact ? "py-3 sm:py-4 px-3 sm:px-4" : `py-3 sm:py-4 ${pageColumn}`}`}>
           <div className="flex items-center gap-2 bg-muted/50 focus-within:bg-background border border-border focus-within:border-primary/50 rounded-2xl px-3 py-1.5 shadow-2xs transition-all">
             <input
               ref={inputRef}

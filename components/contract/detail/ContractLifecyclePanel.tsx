@@ -1,4 +1,5 @@
 "use client";
+import { useEvidencePreview } from "@/components/common/EvidencePreview";
 import VndMoneyInput from "@/components/ui/vnd-money-input";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -24,12 +25,8 @@ const closureLabels = { WAITING_HANDOVER: "Chờ bàn giao và lập đề xuấ
 const eventLabels: Record<string, string> = { PROPOSED: "Gửi đề xuất quyết toán", OWNER_APPROVED: "Chủ nhà đồng ý đề xuất admin", LEGACY_PROPOSAL: "Đề xuất trước khi bổ sung lịch sử", DISPUTED: "Người thuê yêu cầu đối soát", ACCEPTED: "Người thuê đồng ý quyết toán", COSTS_ADDED: "Phát hành chi phí bổ sung · cần đối chiếu lại", RESPONSE_OVERDUE: "Quá hạn phản hồi · cần xử lý", PAYMENT_OVERDUE: "Quá hạn chuyển tiền", CLOSED: "Hoàn tất quyết toán" };
 type DeductionDraft = ClosureDeduction & { key: string; files: File[] };
 function EvidenceLinks({ ids }: { ids?: string[] }) {
-  return <div className="flex flex-wrap gap-3">{ids?.map((id, i) => <button key={id} type="button" className="text-primary underline" onClick={async () => {
-    const tab = window.open("about:blank", "_blank");
-    if (tab) tab.opener = null;
-    try { const url = await storageService.getViewUrl(id); if (tab) tab.location.href = url; }
-    catch (error) { tab?.close(); toast.error(getApiErrorMessage(error, "Không mở được minh chứng.")); }
-  }}>Xem minh chứng {i + 1} ↗</button>)}</div>;
+  const { open, preview } = useEvidencePreview();
+  return <div className="flex flex-wrap gap-3">{preview}{ids?.map((id, i) => <button key={id} type="button" className="text-primary underline" onClick={() => open(id)}>Xem minh chứng {i + 1}</button>)}</div>;
 }
 export default function ContractLifecyclePanel({ contractId, isLandlord, onUpdated, mode = "all", showLedger = true }: {
   contractId: string; isLandlord: boolean; onUpdated?: () => Promise<void>; mode?: "all" | "renewal" | "settlement";

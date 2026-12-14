@@ -1,4 +1,5 @@
 "use client";
+import { useEvidencePreview } from "@/components/common/EvidencePreview";
 import { PolicyNotice } from "@/components/common/PolicyDialog";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {useAuth} from "@/features/auth/useAuth";
@@ -36,7 +37,8 @@ export function WorkflowSummary({proposal:p,lastOccupiedDay}:{proposal:WorkflowP
   </div>;
 }
 function Evidence({ids}:{ids?:string[]}){
-  return <div className="flex flex-wrap gap-3">{ids?.map((id,i)=><button className="text-xs text-primary underline" type="button" key={id} onClick={async()=>{const tab=window.open("about:blank","_blank");if(tab)tab.opener=null;try{const url=await storage.getViewUrl(id);if(tab)tab.location.href=url;}catch(e){tab?.close();toast.error(getApiErrorMessage(e,"Không mở được bằng chứng."));}}}>Xem bằng chứng {i+1} ↗</button>)}</div>;
+  const { open, preview } = useEvidencePreview();
+  return <div className="flex flex-wrap gap-3">{preview}{ids?.map((id,i)=><button className="text-xs text-primary underline" type="button" key={id} onClick={() => open(id)}>Xem bằng chứng {i+1}</button>)}</div>;
 }
 function ScopedWorkflowPanel({rentalRequestId,kind,contractId,focusRequest,agreementId,onUpdated}:Props){
   const [expanded,setExpanded]=useState(!!focusRequest),[data,setData]=useState<RentalWorkflow|null>(null),[error,setError]=useState(""),[busy,setBusy]=useState(false);

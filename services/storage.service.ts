@@ -84,11 +84,12 @@ const storageService = {
     return uploadFile(file, { fileName: file.name, contentType, size: file.size,
       purpose: "GENERAL", visibility: "PRIVATE", referenceType: "CONTRACT_CLOSURE_EVIDENCE", referenceId: contractId });
   },
-  async getPaymentProofViewUrl(storageId: string): Promise<string> {
-    const response = await axiosClient.get<ApiResponse<StorageUrlResponse>>(
-      `/api/v1/storage/${storageId}/view-url`
+  async previewEvidence(storageId: string, signal: AbortSignal): Promise<Blob> {
+    const response = await axiosClient.get<Blob>(
+      `/api/v1/storage/${encodeURIComponent(storageId)}/preview`,
+      { responseType: "blob", signal, timeout: 60000 },
     );
-    return response.data.result.url;
+    return response.data;
   },
   async uploadUserAvatar(file: File, userId: string): Promise<string> {
     return uploadFile(file, {

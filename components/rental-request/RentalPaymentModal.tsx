@@ -1,5 +1,6 @@
 "use client";
 
+import { useEvidencePreview } from "@/components/common/EvidencePreview";
 import TransactionSafetyNotice from "@/components/payment/TransactionSafetyNotice";
 import { PolicyNotice } from "@/components/common/PolicyDialog";
 import React, { useCallback, useEffect, useState, useRef } from "react";
@@ -88,6 +89,7 @@ function ScopedPaymentModal({
   const { profile } = useAuth();
   const nowMs = useNowMs();
   const [payment, setPayment] = useState<PaymentRequest | null>(null);
+  const { open: openEvidence, preview } = useEvidencePreview();
   const [loading, setLoading] = useState(true);
   const [qrLoading, setQrLoading] = useState(true);
   const [qrError, setQrError] = useState(false);
@@ -497,6 +499,7 @@ function ScopedPaymentModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-background/80 backdrop-blur-sm animate-in fade-in-50 duration-200">
+      {preview}
       <div
         className="relative w-full max-w-4xl max-h-[92vh] flex flex-col rounded-3xl border border-border bg-card shadow-2xl overflow-hidden"
         role="dialog"
@@ -1050,23 +1053,12 @@ function ScopedPaymentModal({
                             </div>
 
                             <div className="p-3.5 rounded-2xl border border-border bg-card shadow-xs flex items-center gap-3.5">
-                              {mobileEvidence.previewUrl ? (
-                                <div className="relative w-16 h-16 sm:w-20 sm:h-20 rounded-xl overflow-hidden border border-border shrink-0 shadow-xs">
-                                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                                  <img
-                                    src={mobileEvidence.previewUrl}
-                                    alt="Chứng từ từ điện thoại"
-                                    className="w-full h-full object-cover"
-                                  />
-                                </div>
-                              ) : (
-                                <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl bg-primary/10 border border-primary/20 flex flex-col items-center justify-center shrink-0 text-primary">
-                                  <FileText className="w-7 h-7" />
-                                  <span className="text-[10px] font-bold uppercase mt-0.5">
-                                    {mobileEvidence.contentType.includes("pdf") ? "PDF" : "ẢNH"}
-                                  </span>
-                                </div>
-                              )}
+                              <button type="button" aria-label="Xem chứng từ từ điện thoại"
+                                onClick={() => openEvidence(mobileEvidence.storageId)}
+                                className="flex h-20 w-20 shrink-0 flex-col items-center justify-center gap-1 rounded-xl border border-primary/20 bg-primary/10 text-xs font-semibold text-primary hover:bg-primary/20">
+                                <FileText className="h-6 w-6" />
+                                Xem tệp
+                              </button>
                               <div className="min-w-0 flex-1 space-y-1">
                                 <p className="font-semibold text-xs sm:text-sm text-foreground truncate">
                                   {mobileEvidence.originalFileName || "Chung-tu-chuyen-khoan.jpg"}

@@ -1,4 +1,5 @@
 "use client";
+import { useEvidencePreview } from "@/components/common/EvidencePreview";
 import TransactionSafetyNotice, { receiptCheck } from "@/components/payment/TransactionSafetyNotice";
 import VndMoneyInput from "@/components/ui/vnd-money-input";
 
@@ -74,6 +75,7 @@ const dateTime = (s?: string) => s ? new Date(s).toLocaleString("vi-VN", { timeZ
 export default function MonthlyInvoicesSection({ contractId, rentalRequestId, contractActive, isLandlord, isTenant,
   electricityRequired, waterRequired, unsupportedWaterRate, initialElectricity, initialWater,
   requestedInvoiceId, invalidInvoiceRequest, onUpdated }: Props) {
+  const { open: viewProof, preview } = useEvidencePreview();
   const [invoices, setInvoices] = useState<MonthlyInvoice[]>([]);
   const [payments, setPayments] = useState<PaymentRequest[]>([]);
   const [loading, setLoading] = useState(true);
@@ -283,17 +285,6 @@ export default function MonthlyInvoicesSection({ contractId, rentalRequestId, co
     if (reason) void perform(payment.id, () => paymentRequestService.rejectReceipt(payment.id, { reason }, payment.payerReportedAt), "Đã gửi lý do chưa xác nhận.");
   }
 
-  async function viewProof(storageId: string) {
-    const tab = window.open("", "_blank");
-    try {
-      const url = await storageService.getPaymentProofViewUrl(storageId);
-      if (tab) { tab.opener = null; tab.location.href = url; }
-      else window.location.assign(url);
-    } catch (err) {
-      tab?.close();
-      toast.error(getApiErrorMessage(err, "Không thể mở chứng từ."));
-    }
-  }
 
   const outstanding = invoices.filter((i) => i.status === "UNPAID" || i.status === "OVERDUE")
     .reduce((sum, i) => sum + i.totalAmount, 0);
@@ -305,6 +296,7 @@ export default function MonthlyInvoicesSection({ contractId, rentalRequestId, co
   const selected = requestMissing ? undefined : chooseInvoice(shown, payments, isLandlord ? "landlord" : "tenant", manual ?? requestedInvoiceId);
 
   return <section id="monthly-invoices" className="space-y-4 scroll-mt-24">
+    {preview}
     <div className="flex items-center justify-between gap-3">
       <div>
         <h2 className="flex items-center gap-2 text-lg font-bold"><ReceiptText className="h-5 w-5 text-primary" />Hóa đơn thuê</h2>

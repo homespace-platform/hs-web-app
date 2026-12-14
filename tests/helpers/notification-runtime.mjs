@@ -133,6 +133,7 @@ export function paymentMocks() {
     '@/lib/split-sentences': load('lib/split-sentences.ts'),
     '@/hooks/useNowMs': { useNowMs: Date.now },
     '@/components/common/PolicyDialog': { PolicyNotice: ({ summary, text }) => summary ?? text ?? null },
+    '@/components/common/EvidencePreview': { useEvidencePreview: () => ({open:()=>{},preview:null}) },
     '@/components/common/ActionDialog': { useActionDialog: () => ({ confirm: async () => true, dialog: null }) },
     '@/components/payment/TransactionSafetyNotice': nodeRequire('./transaction-safety.cjs'),
     '@/components/payment/PaymentHandover': { __esModule: true, default: nullComponent, PaymentMethodInfo: nullComponent },

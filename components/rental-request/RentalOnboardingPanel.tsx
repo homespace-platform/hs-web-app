@@ -1,5 +1,6 @@
 "use client";
 
+import { useEvidencePreview } from "@/components/common/EvidencePreview";
 import { receiptCheck } from "@/components/payment/TransactionSafetyNotice";
 import { PolicyNotice } from "@/components/common/PolicyDialog";
 import { useActionDialog } from "@/components/common/ActionDialog";
@@ -11,7 +12,6 @@ import { readOnboarding } from "@/lib/rental-onboarding-read";
 import { isClosedOnboardingStage, preTenancySteps } from "@/lib/rental-request-presentation";
 import { toneClasses } from "@/lib/rental-labels";
 import paymentService from "@/services/payment-request.service";
-import storageService from "@/services/storage.service";
 import { getApiErrorMessage } from "@/utils/apiError";
 import RentalPaymentModal from "./RentalPaymentModal";
 import DepositAgreementPanel from "./DepositAgreementPanel";
@@ -71,6 +71,7 @@ export default function RentalOnboardingPanel(props: PanelProps) {
 }
 
 function RentalOnboardingPanelBody({ rentalRequestId, isLandlord, onUpdated, onSnapshot, showDepositAgreement=true, sections }: PanelProps) {
+  const { open: proof, preview } = useEvidencePreview();
   const [view, setView] = useState<RentalOnboarding | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -121,11 +122,6 @@ function RentalOnboardingPanelBody({ rentalRequestId, isLandlord, onUpdated, onS
       else toast.error(getApiErrorMessage(e, "Không thể thực hiện thao tác."));
     }
     finally { actionLock.current = false; setBusy(false); }
-  }
-  async function proof(storageObjectId: string) {
-    const tab = window.open("about:blank", "_blank"); if (tab) tab.opener = null;
-    try { const url = await storageService.getPaymentProofViewUrl(storageObjectId); if (tab) tab.location.href = url; }
-    catch { tab?.close(); toast.error("Không mở được chứng từ."); }
   }
 
   async function onPaymentAction(kind: PaymentCardAction, p: PaymentRequest, evidenceStorageId?: string) {
@@ -206,6 +202,7 @@ function RentalOnboardingPanelBody({ rentalRequestId, isLandlord, onUpdated, onS
   const visiblePayments = view?.payments.filter(p => !(p.type === "RESERVATION_DEPOSIT" && p.totalAmount === 0 && p.status === "CONFIRMED")) ?? [];
 
   return <section className={sections ? "space-y-4" : `space-y-4 ${card}`}>
+    {preview}
     {!sections && <div className="flex items-center justify-between gap-3"><h3 className="font-bold">Đặt cọc & nhận nhà</h3><button type="button" className={button} disabled={busy} onClick={() => void load(true)}><RefreshCw className="h-4 w-4" aria-hidden="true" />Làm mới</button></div>}
     {error && <p role="alert" className={`rounded-2xl border p-3 text-sm ${toneClasses.warning}`}>{error} Dữ liệu đang hiển thị có thể chưa cập nhật.</p>}
     {!view ? (error ? null : <div role="status" aria-label="Đang tải tiến trình" className="space-y-3"><div className="h-24 animate-pulse rounded-2xl bg-muted/60" /><div className="h-32 animate-pulse rounded-2xl bg-muted/60" /></div>) : <>

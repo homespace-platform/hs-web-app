@@ -1,4 +1,5 @@
 "use client";
+import { useEvidencePreview } from "@/components/common/EvidencePreview";
 import TransactionSafetyNotice, { receiptCheck } from "@/components/payment/TransactionSafetyNotice";
 import { PolicyNotice } from "@/components/common/PolicyDialog";
 import PaymentHandover, { PaymentMethodInfo } from "@/components/payment/PaymentHandover";
@@ -17,6 +18,7 @@ const money = (n: number) => n.toLocaleString("vi-VN") + " đ";
 export default function SettlementPaymentPanel({ payment, isLandlord, refresh }: {
   payment: PaymentRequest; isLandlord: boolean; refresh: () => Promise<void>;
 }) {
+  const { open: viewProof, preview } = useEvidencePreview();
   const mutex = useRef(false);
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
@@ -46,11 +48,6 @@ export default function SettlementPaymentPanel({ payment, isLandlord, refresh }:
       return paymentService.reportTransfer(payment.id, { proofStorageId, expectedAmount: payment.totalAmount });
     });
   }
-  async function viewProof(id: string) {
-    const tab = window.open("", "_blank");
-    try { const url = await storageService.getPaymentProofViewUrl(id); if (tab) { tab.opener = null; tab.location.href = url; } }
-    catch (error) { tab?.close(); toast.error(getApiErrorMessage(error, "Không mở được chứng từ.")); }
-  }
   const status = paymentStatus(payment.status);
   const canTransfer = !payment.paymentBlocked && payer && ["AWAITING_TRANSFER", "REJECTED", "OVERDUE"].includes(payment.status);
   const title = payment.type === "INITIAL_PAYMENT_REFUND" ? refund ? "Hoàn tiền · Chủ nhà → Người thuê" : "Hoàn tiền · Người thuê → Chủ nhà" : payment.type === "DEPOSIT_ADJUSTMENT" ? refund ? "Hoàn chênh lệch cọc · Chủ nhà → Người thuê" : "Bổ sung cọc · Người thuê → Chủ nhà" : refund ? "Hoàn cọc · Chủ nhà → Người thuê" : "Quyết toán còn thiếu · Người thuê → Chủ nhà";
@@ -59,6 +56,7 @@ export default function SettlementPaymentPanel({ payment, isLandlord, refresh }:
       void perform(() => paymentService.confirmReceipt(payment.id, payment.payerReportedAt));
   }
   return <div className="space-y-3 rounded-2xl border border-border bg-card p-4 text-sm shadow-sm">
+    {preview}
     <div className="flex flex-wrap items-start justify-between gap-2">
       <h4 className="text-base font-semibold">{title}</h4>
       <span className={`inline-flex items-center rounded-full border px-3 py-1 text-sm font-semibold ${toneClasses[status.tone]}`}>{status.label}</span>

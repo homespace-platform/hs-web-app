@@ -1,5 +1,6 @@
 "use client";
 
+import { useEvidencePreview } from "@/components/common/EvidencePreview";
 import { PolicyNotice } from "@/components/common/PolicyDialog";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
@@ -32,11 +33,8 @@ export function AmendmentComparisonTable({ rows, beforeLabel = "Đang áp dụng
     <div className="hidden overflow-x-auto rounded-xl border sm:block"><table className="w-full table-fixed text-left text-sm"><thead className="bg-muted/40 text-xs text-muted-foreground"><tr><th className="w-1/5 p-3">Nội dung</th><th className="p-3">{beforeLabel}</th><th className="p-3">{afterLabel}</th></tr></thead><tbody>{rows.map(r => <tr key={r.field} className="border-t align-top"><th className="break-words p-3 font-medium">{r.label}</th><td className="whitespace-pre-wrap break-words p-3 text-muted-foreground">{value(r,r.before)}</td><td className="whitespace-pre-wrap break-words bg-primary/5 p-3">{value(r,r.after)}</td></tr>)}</tbody></table></div></>;
 }
 function Evidence({ ids }: { ids: string[] }) {
-  return <div className="flex flex-wrap gap-3">{ids.map((id,i) => <button key={id} type="button" className="text-xs text-primary underline" onClick={async () => {
-    const tab = window.open("about:blank","_blank"); if (tab) tab.opener = null;
-    try { const url = await storageService.getViewUrl(id); if (tab) tab.location.href = url; }
-    catch (e) { tab?.close(); toast.error(getApiErrorMessage(e,"Không mở được minh chứng.")); }
-  }}>Minh chứng {i + 1} ↗</button>)}</div>;
+  const { open, preview } = useEvidencePreview();
+  return <div className="flex flex-wrap gap-3">{preview}{ids.map((id,i) => <button key={id} type="button" className="text-xs text-primary underline" onClick={() => open(id)}>Minh chứng {i + 1}</button>)}</div>;
 }
 type Props = { contractId: string; actorId: string; perspective: "landlord" | "tenant"; agreementId?: string; focusId?: string };
 function Modal({ title, description, children, footer, busy }: { title: string; description: string; children: ReactNode; footer: ReactNode; busy: boolean }) {

@@ -37,6 +37,7 @@ function fixture(options = {}) {
     useRef: initial => ({ current: initial === false ? true : initial }), useEffect() {}, useCallback: fn => fn };
   const Modal = compile("components/rental-request/RentalPaymentModal.tsx", {
     react: hooks,
+    "@/components/common/EvidencePreview": { useEvidencePreview: () => ({open:()=>{},preview:null}) },
     "@/components/payment/TransactionSafetyNotice": safety,
     "@/components/payment/PaymentHandover": require("./helpers/payment-handover.cjs"),
     "@/components/common/PolicyDialog": { PolicyNotice: ({ summary, children, text }) => require("react").createElement("div", null, summary, children, text), PolicyConsent: () => null },

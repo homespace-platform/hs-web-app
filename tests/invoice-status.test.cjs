@@ -64,7 +64,7 @@ const Detail = load(detailSource, name => name === "@/components/common/PolicyDi
   : name === "@/components/payment/TransactionSafetyNotice" ? require("./helpers/transaction-safety.cjs")
     : name === "@/components/payment/PaymentHandover" ? require("./helpers/payment-handover.cjs")
   : name === "react" ? testReact
-  : name === "@/components/common/ActionDialog" ? { useActionDialog: () => ({ confirm: async () => true, askReason: async () => "lý do", dialog: null }) }
+  : name === "@/components/common/EvidencePreview" ? { useEvidencePreview: () => ({open:()=>{},preview:null}) } : name === "@/components/common/ActionDialog" ? { useActionDialog: () => ({ confirm: async () => true, askReason: async () => "lý do", dialog: null }) }
   : ["@/components/payment/PaymentReceiptActions"].includes(name) ? { default: () => null }
   : ["@/components/complaint/ComplaintPanel","@/components/rental-request/RentalWorkflowPanel"].includes(name) ? { default: () => null }
   : name === "@/lib/invoice-status" ? { invoiceStatusPresentation: presentation, invoicePeriodLabel, invoicePeriodSecondaryLabel }

@@ -355,6 +355,7 @@ function onboardingFixture() {
     '@/utils/apiError': { getApiErrorMessage: (_error, fallback) => fallback }, './useRentalRequestSync': sync,
     '@/components/payment/TransactionSafetyNotice': nodeRequire('./helpers/transaction-safety.cjs'),
     '@/components/common/PolicyDialog': { PolicyNotice: nullComponent },
+    '@/components/common/EvidencePreview': { useEvidencePreview: () => ({open:()=>{},preview:null}) },
     '@/components/common/ActionDialog': { useActionDialog: () => ({ confirm: async () => true, askReason: async () => null, dialog: null }) } };
   for (const name of ['./RentalPaymentModal', './DepositAgreementPanel',
     '@/components/payment/PaymentReceiptActions', '@/components/payment/DepositLedgerSummary',
@@ -428,6 +429,7 @@ function resourceFixture(detail = false, authOverrides = {}, conflictRows = []) 
     './useRequestContracts': { useRequestContracts: () => ({ contractsByRequest: {}, agreementsByRequest: {}, rememberContract() {} }) },
     './useRentalHoldMinutes': { useRentalHoldMinutes: () => null }, './RentalRequestDialogs': { useRequestDecisions: () => ({}) },
     // Stable like the real hook (useCallback), so the conflicts effect does not re-run on each render.
+    '@/components/common/EvidencePreview': { useEvidencePreview: () => ({open:()=>{},preview:null}) },
     '@/components/common/ActionDialog': { useActionDialog: ((dialog) => () => dialog)({ confirm: async (opts) => { prompts.push(opts); return false; }, dialog: null }) },
     './RentalRequestCard': { default: nullComponent }, './RentalRequestFilters': { default: nullComponent },
     '@/types/rental-request.type': {} };

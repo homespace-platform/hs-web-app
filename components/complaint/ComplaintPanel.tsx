@@ -1,4 +1,5 @@
 "use client";
+import { useEvidencePreview } from "@/components/common/EvidencePreview";
 import TransactionSafetyNotice from "@/components/payment/TransactionSafetyNotice";
 import { PolicyNotice } from "@/components/common/PolicyDialog";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
@@ -28,6 +29,7 @@ export default function ComplaintPanel({rentalRequestId,initialComplaintId,atten
   const createGate=useFeatureGate(PERMISSIONS.COMPLAINT_CREATE);
   const actionGroup=useId();
   const [rows,setRows]=useState<ComplaintCase[]>([]),[selected,setSelected]=useState("");
+  const { open: openEvidence, preview } = useEvidencePreview();
   const [reason,setReason]=useState(""),[category,setCategory]=useState<ComplaintCategory>("OTHER"),[urgent,setUrgent]=useState(false),[files,setFiles]=useState<File[]>([]);
   const [error,setError]=useState(""),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[creating,setCreating]=useState(false);
   const [chosenAction,setChosenAction]=useState("");
@@ -94,19 +96,15 @@ export default function ComplaintPanel({rentalRequestId,initialComplaintId,atten
     }catch(cause){if(scope===identity.current){toast.error(getApiErrorMessage(cause,"Chưa thể gửi thao tác. Tải lại hồ sơ và kiểm tra phiên bản."));await refresh();}}
     finally{if(mutex.current===scope)mutex.current=null;if(scope===identity.current)setBusy(false);}
   }
-  async function proof(id:string,source?:NonNullable<NonNullable<ComplaintCase["sources"]>[number]["documents"]>[number]){
-    const tab=window.open("","_blank");if(!tab){toast.error("Vui lòng cho phép mở cửa sổ để xem chứng cứ.");return;}tab.opener=null;
-    try{
-      if(source?.purpose==="SIGNED_FINAL"){
-        const blob=await service.sourcePdf(source);if(tab.closed)return;
-        const url=URL.createObjectURL(blob);tab.location.href=url;setTimeout(()=>URL.revokeObjectURL(url),60000);
-      }else{const url=await storageService.getViewUrl(id);if(!tab.closed)tab.location.href=url;}
-    }catch(cause){tab.close();toast.error(getApiErrorMessage(cause,"Không mở được chứng cứ."));}
+  function proof(id:string,source?:NonNullable<NonNullable<ComplaintCase["sources"]>[number]["documents"]>[number]) {
+    const document = source ?? current?.sources?.flatMap(row => row.documents ?? []).find(doc => doc.storageObjectId === id);
+    openEvidence(id, document?.purpose === "SIGNED_FINAL" ? () => service.sourcePdf(document) : undefined);
   }
   function pick(list:FileList|null){const values=Array.from(list??[]);if(values.length>5||values.some(f=>f.size<=0||f.size>15*1024*1024||!/[.](jpe?g|png|webp|pdf)$/i.test(f.name))){toast.error("Tối đa 5 ảnh JPG/PNG/WebP hoặc PDF, 15 MB/tệp.");setFiles([]);editing.current=reason.trim().length>0;return false;}setFiles(values);editing.current=reason.trim().length>0||values.length>0;return true;}
   if(!profile?.id||!rentalRequestId)return null;
   function openNew(){resetDraft();setCategory("OTHER");setUrgent(false);setPaymentId("");setCreating(true);setModalOpen(true);}
   return <section aria-label="Khiếu nại hồ sơ thuê" className="rounded-2xl border border-primary/20 bg-card p-4 text-sm sm:p-5">
+    {preview}
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div><h2 className="font-bold">Khiếu nại & hỗ trợ từ HomeSpace</h2><p className="mt-1 text-xs text-muted-foreground">Trao đổi với bên còn lại hoặc nhờ HomeSpace hỗ trợ.</p>
         {attention&&<p className="mt-1 text-xs text-amber-800">Có vấn đề quyết toán cần trao đổi.</p>}

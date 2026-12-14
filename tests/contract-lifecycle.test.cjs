@@ -31,7 +31,7 @@ function load(source, lifecycle, namespace = false) {
     : name === "@/components/payment/DepositLedgerSummary" ? { default: load(fs.readFileSync(path.join(__dirname, "../components/payment/DepositLedgerSummary.tsx"), "utf8"), false) }
     : name === "./MeterReading" ? MeterComponents
     : name === "@/components/ui/vnd-money-input" ? { default: ({label, value}) => React.createElement("input", {"aria-label":label, value:value ?? "", readOnly:true}) }
-    : name === "@/components/common/ActionDialog" ? { useActionDialog: () => ({ confirm: async () => true, askReason: async () => "lý do", dialog: null }) }
+    : name === "@/components/common/EvidencePreview" ? { useEvidencePreview: () => ({open:()=>{},preview:null}) } : name === "@/components/common/ActionDialog" ? { useActionDialog: () => ({ confirm: async () => true, askReason: async () => "lý do", dialog: null }) }
     : name === "@/lib/rental-labels" ? load(fs.readFileSync(path.join(__dirname, "../lib/rental-labels.ts"), "utf8"), false, true)
     : name === "@/lib/invoice-status" ? load(fs.readFileSync(path.join(__dirname, "../lib/invoice-status.ts"), "utf8"), false, true)
     : name.startsWith("@/services/") ? { contractLifecycleService: {}, default: {} }

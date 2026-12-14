@@ -1,5 +1,6 @@
 "use client";
 
+import { useEvidencePreview } from "@/components/common/EvidencePreview";
 import { receiptCheck } from "@/components/payment/TransactionSafetyNotice";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CreditCard, Loader2, RefreshCw } from "lucide-react";
@@ -9,7 +10,6 @@ import { useActionDialog } from "@/components/common/ActionDialog";
 import { rentalOnboardingService, type RentalOnboarding } from "@/services/rental-onboarding.service";
 import PaymentHandover, { PaymentMethodInfo } from "@/components/payment/PaymentHandover";
 import paymentService from "@/services/payment-request.service";
-import storageService from "@/services/storage.service";
 import type { PaymentRequest } from "@/types/payment-request.type";
 import type { RentalRequestResponse } from "@/types/rental-request.type";
 import { getApiErrorMessage } from "@/utils/apiError";
@@ -91,6 +91,7 @@ export default function RentalDepositQuickViewModal({request,onClose,onUpdated,o
   const {confirm,askReason,dialog}=useActionDialog();
   const alive=useRef(false), sequence=useRef(0), actionLock=useRef(false);
   const retainedPaymentId=useRef<string|null>(null);
+  const { open: proof, preview } = useEvidencePreview();
   const [selectedPaymentId,setSelectedPaymentId]=useState<string|null>(null);
   const [data,setData]=useState<{key:string;view:RentalOnboarding;payment:PaymentRequest}|null>(null);
   const [loading,setLoading]=useState(true), [busy,setBusy]=useState(false), [error,setError]=useState("");
@@ -148,13 +149,8 @@ export default function RentalDepositQuickViewModal({request,onClose,onUpdated,o
       try{await load(false);}catch{if(alive.current)setError("Chưa cập nhật được trạng thái; hãy làm mới trước khi tiếp tục.");}
     } finally {actionLock.current=false;if(alive.current)setBusy(false);}
   }
-  async function proof(storageId:string) {
-    const tab=window.open("about:blank","_blank");if(tab)tab.opener=null;
-    if(!tab){toast.error("Trình duyệt đang chặn mở chứng từ. Vui lòng cho phép cửa sổ mới.");return;}
-    try{tab.location.href=await storageService.getPaymentProofViewUrl(storageId);}
-    catch{tab.close();toast.error("Không mở được chứng từ hoặc bạn không có quyền truy cập.");}
-  }
   return <>
+    {preview}
     <ModalShell title="Xem nhanh thanh toán" icon={<CreditCard className="h-5 w-5"/>} onClose={onClose} closeDisabled={busy} size="md"
       footer={<>
         <button type="button" className={button} disabled={busy || loading} onClick={()=>void refresh()}><RefreshCw className="h-4 w-4" aria-hidden="true"/>Làm mới</button>

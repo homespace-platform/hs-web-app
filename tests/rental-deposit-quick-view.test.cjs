@@ -76,7 +76,7 @@ test("the card's one primary action opens an independent quick modal, refreshes 
   assert.match(card,/kind === "pay"/);assert.match(card,/kind === "review" && <RentalReceiptNotice request=\{req\} onOpen=\{\(\) => actions\.review\(req\)\}/);
   const modal=read("components/rental-request/RentalDepositQuickViewModal.tsx");
   assert.match(modal,/view\.askerRole!=="LANDLORD"/);assert.match(modal,/payment\.payeeId!==userId/);
-  assert.match(modal,/actionLock\.current=true;setBusy\(true\)/);assert.match(modal,/getPaymentProofViewUrl\(storageId\)/);
+  assert.match(modal,/actionLock\.current=true;setBusy\(true\)/);assert.match(modal,/open: proof, preview .*useEvidencePreview/);assert.doesNotMatch(modal,/window\.open/);
   assert.match(modal,/Promise\.allSettled/);assert.match(modal,/<ModalShell/);assert.doesNotMatch(modal,/window\.(prompt|confirm)/);
   assert.match(modal,/selectOnboardingPayment\(view\.payments,request\.id,selectedPaymentId \?\? retainedPaymentId\.current\)/);
   assert.match(modal,/confirmReceipt\(current\.payment\.id,current\.payment\.payerReportedAt\)/);

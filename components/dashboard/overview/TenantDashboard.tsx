@@ -354,7 +354,7 @@ export default function TenantDashboard() {
                         title={item.contractNumber || "Khoản tiền hoàn"}
                         description={
                           item.autoConfirmAt
-                            ? `Tự xác nhận ${time(item.autoConfirmAt)}`
+                            ? `Mốc xác nhận ${time(item.autoConfirmAt)}`
                             : `Hạn ${time(item.dueAt)}`
                         }
                         value={money(item.amount)}

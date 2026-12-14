@@ -161,3 +161,15 @@ test("final second conclusion is read-only even if an older action list was reta
   assert.equal(find(f.tree,n=>n.type==="textarea"),undefined);assert.equal(find(f.tree,n=>n.type==="input"&&n.props.type==="file"),undefined);
   assert.match(f.html,/Admin đã kết luận lần 2 và đóng hồ sơ/);assert.equal(find(f.tree,n=>n.type==="button"&&text(n)==="Mở lại có lý do"),undefined);
 });
+test("first-round ruling closes the case and explains the winner choice and manual payment review",()=>{
+  const f=panel({case:{category:"PAYMENT",paymentId:"pay",status:"RESOLVED",stage:"CLOSED",adminReviewCount:1,finalClosed:true,outcome:"TENANT_FAVORED"}});
+  assert.match(f.html,/Admin đã kết luận lần 1 và đóng hồ sơ/);
+  assert.doesNotMatch(f.html,/kết luận lần 2/);
+  assert.match(f.html,/Bên thắng có 7 ngày/);
+  assert.match(f.html,/tự xác nhận hoặc từ chối lần báo thanh toán/);
+});
+test("closing a payment case after the first finding still requires manual review",()=>{
+  const f=panel({case:{category:"PAYMENT",paymentId:"pay",status:"RESOLVED",stage:"CLOSED",adminReviewCount:1,finalClosed:false,outcome:"RECORD_FINDING"}});
+  assert.match(f.html,/tự xác nhận hoặc từ chối lần báo thanh toán/);
+  assert.doesNotMatch(f.html,/Bên thắng có 7 ngày/);
+});

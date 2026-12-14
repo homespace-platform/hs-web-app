@@ -106,7 +106,7 @@ const COPY: Record<NextActionCode, Partial<Record<Role, string>> & { other?: str
   DECIDE_CANCELLATION: { LANDLORD: "Quyết định đề nghị hủy", TENANT: "Chờ chủ nhà quyết định đề nghị hủy" },
   RESOLUTION_IN_PROGRESS: { other: "Đang xử lý hồ sơ trước thuê", hint: "Xem đề nghị và phản hồi ở mục Hủy / kết thúc." },
   SEND_REFUND: { LANDLORD: "Hoàn tiền cho người thuê", TENANT: "Chờ chủ nhà hoàn tiền" },
-  CONFIRM_REFUND: { TENANT: "Xác nhận đã nhận tiền hoàn", LANDLORD: "Chờ người thuê xác nhận nhận tiền hoàn", hint: "Sau một khoảng thời gian không phản hồi, hệ thống sẽ tự xác nhận." },
+  CONFIRM_REFUND: { TENANT: "Xác nhận đã nhận tiền hoàn", LANDLORD: "Chờ người thuê xác nhận khoản hoàn", hint: "Chỉ xác nhận khi đã nhận đủ tiền. Hệ thống chỉ tự xác nhận nếu khoản hoàn đủ điều kiện." },
   NONE: {},
 };
 

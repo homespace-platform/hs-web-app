@@ -39,6 +39,9 @@ export default function ComplaintPanel({rentalRequestId,initialComplaintId,atten
   const generation=useRef(0),identity=useRef(0),mutex=useRef<number|null>(null),uploaded=useRef(new Map<File,string>()),editing=useRef(false);
   const scoped=rows.filter(c=>c.rentalRequestId===rentalRequestId&&[c.tenantId,c.landlordId].includes(profile?.id??""));
   const current=selected?scoped.find(c=>c.id===selected):scoped.find(c=>c.status!=="RESOLVED")??scoped[0];
+  const closingSummary=current?.adminReviewCount
+    ? `Admin đã kết luận lần ${current.adminReviewCount} và đóng hồ sơ.`
+    : "Hồ sơ đã đóng.";
   const needsPayment=creating && category==="PAYMENT";
   const paymentOptions=payments?.filter(p=>p.rentalRequestId===rentalRequestId && profile?.id && [p.payerId,p.payeeId].includes(profile.id));
   const valid=(!needsPayment || !!paymentOptions?.some(p=>p.id===paymentId)) && reason.trim().length>=10&&reason.trim().length<=500;
@@ -127,11 +130,12 @@ export default function ComplaintPanel({rentalRequestId,initialComplaintId,atten
               <div className="flex flex-wrap justify-between gap-2"><h3 className="font-semibold">{complaintCategories[current.category]}</h3><span className="text-xs text-primary">{complaintStages[current.stage]??current.stage}</span></div>
               <p className="whitespace-pre-wrap break-words">{current.reason}</p>
               <p className="text-xs text-muted-foreground">Admin đã kết luận {current.adminReviewCount??0}/{current.adminReviewLimit??2} lần.</p>
-              {current.finalClosed?<PolicyNotice tone="neutral" title="Hồ sơ đã đóng" summary="Admin đã kết luận lần 2 và đóng hồ sơ."><p>Admin đã kết luận lần 2 và đóng hồ sơ. Bạn có thể xem lại toàn bộ lịch sử.</p></PolicyNotice>:(current.adminReviewCount??0)===1&&current.status==="OPEN"&&<PolicyNotice tone="info" title="Quy trình xem xét khiếu nại" summary="Hai bên tiếp tục trao đổi; chưa giải quyết thì yêu cầu admin xem xét lần 2."><p>Hai bên tiếp tục trao đổi. Nếu đã giải quyết, chọn đóng hồ sơ; nếu chưa, yêu cầu admin xem xét lần 2. Kết luận lần 2 sẽ kết thúc hồ sơ.</p></PolicyNotice>}
+              {current.finalClosed?<PolicyNotice tone="neutral" title="Hồ sơ đã đóng" summary={closingSummary}><p>{closingSummary} Bạn có thể xem lại toàn bộ lịch sử.</p></PolicyNotice>:(current.adminReviewCount??0)===1&&current.status==="OPEN"&&<PolicyNotice tone="info" title="Quy trình xem xét khiếu nại" summary="Hai bên tiếp tục trao đổi; chưa giải quyết thì yêu cầu admin xem xét lần 2."><p>Hai bên tiếp tục trao đổi. Nếu đã giải quyết, chọn đóng hồ sơ; nếu chưa, yêu cầu admin xem xét lần 2. Kết luận lần 2 sẽ kết thúc hồ sơ.</p></PolicyNotice>}
+              {current.paymentId && (current.adminReviewCount??0)>0 && <p>Sau khi hồ sơ đóng, bên nhận cần kiểm tra và tự xác nhận hoặc từ chối lần báo thanh toán còn chờ lúc Admin kết luận.</p>}
               {current.respondBy&&<p className="text-xs text-muted-foreground">{current.responseDueFor===profile.id?"Bạn":current.responseDueFor==="ADMIN"?"HomeSpace":"Bên còn lại"} cần phản hồi trước {date(current.respondBy)}{current.overdue?" · Đã quá hạn":""}. Quá hạn không tự đồng ý hay xử lý tiền.</p>}
               {!!current.evidenceIds.length&&<div className="flex flex-wrap gap-2">{current.evidenceIds.map((id,i)=><button type="button" className={button} key={id} onClick={()=>void proof(id)}>Xem chứng cứ {i+1}</button>)}</div>}
               {current.paymentId && <a className="block font-semibold text-primary underline" href={`/dashboard/payments?paymentId=${encodeURIComponent(current.paymentId)}`}>Xem khoản thanh toán liên quan</a>}
-              {(current.outcome==="LANDLORD_FAVORED" || current.outcome==="TENANT_FAVORED") && <p>Kết luận có lợi cho {current.outcome==="LANDLORD_FAVORED" ? "chủ nhà" : "người thuê"}. Xem lựa chọn xử lý trong mục Quản lý hợp đồng của hợp đồng thuê.</p>}
+              {(current.outcome==="LANDLORD_FAVORED" || current.outcome==="TENANT_FAVORED") && <p>Kết luận có lợi cho {current.outcome==="LANDLORD_FAVORED" ? "chủ nhà" : "người thuê"}. Bên thắng có 7 ngày từ khi có kết luận để lựa chọn trong mục Quản lý hợp đồng. Nếu hết hạn mà chưa chọn, hợp đồng tiếp tục.</p>}
               {current.decision&&<div className="rounded-lg bg-primary/5 p-3"><p className="font-semibold">Kết luận HomeSpace · Lần {current.adminReviewCount??1}</p><p className="whitespace-pre-wrap break-words">{current.decision}</p></div>}
               {current.status==="RESOLVED"&&current.closingReason&&current.closingReason!==current.decision&&<p className="whitespace-pre-wrap break-words">Lý do đóng: {current.closingReason}</p>}
             </article>

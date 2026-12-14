@@ -146,7 +146,7 @@ test("month selection is strict and the calendar label/time use Vietnamese month
 });
 
 test("confirmation countdown uses the clock on each item, keeping pending after zero", () => {
-  assert.equal(confirmationCountdown(payment, fixture, 0), "Tự xác nhận sớm nhất sau 1 phút");
+  assert.equal(confirmationCountdown(payment, fixture, 0), "Còn 1 phút để phản hồi");
   assert.match(confirmationCountdown(payment, fixture, 60_000), /chờ cập nhật/);
   assert.match(confirmationCountdown({ ...payment, clock: "REAL" }, fixture, 60_000), /10 ngày 5 giờ/);
   assert.equal(confirmationCountdown({ ...payment, confirmationDueAt: null }, fixture, 0), null);

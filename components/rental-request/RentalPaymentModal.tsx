@@ -1,12 +1,12 @@
 "use client";
 
+import TransactionSafetyNotice from "@/components/payment/TransactionSafetyNotice";
 import { PolicyNotice } from "@/components/common/PolicyDialog";
 import React, { useCallback, useEffect, useState, useRef } from "react";
 import {
   CreditCard,
   Loader2,
   X,
-  ShieldCheck,
   CheckCircle2,
   Copy,
   UploadCloud,
@@ -544,20 +544,7 @@ function ScopedPaymentModal({
               <PaymentMethodInfo payment={payment} />
               {!showReportForm && <PaymentHandover payment={payment} payer={profile?.id === payment.payerId}
                 busy={submitting || !!mobileSessionId} onUpdated={updated => { setPayment(updated); onPaymentSuccess?.(updated); }} />}
-              {!payment.paymentBlocked && (payment.paymentMethod !== "CASH" || isRejected) && (
-              <div className="rounded-2xl border border-blue-200 bg-blue-50/80 p-4 sm:p-5 text-sm text-blue-950 dark:border-blue-900/50 dark:bg-blue-950/40 dark:text-blue-200">
-                <div className="flex items-start gap-3.5">
-                  <ShieldCheck className="h-6 w-6 shrink-0 text-blue-600 dark:text-blue-400 mt-0.5" />
-                  <div className="space-y-1 leading-relaxed">
-                    <p className="font-bold text-sm sm:text-base text-blue-950 dark:text-blue-100">
-                      Chuyển khoản trực tiếp đến tài khoản {presentation.recipient}
-                    </p>
-                    <PolicyNotice tone="info" title="Chuyển khoản trực tiếp" summary="HomeSpace không nhận, giữ hoặc xử lý tiền."><p>HomeSpace không nhận, giữ hoặc xử lý tiền. Khoản tiền được chuyển trực tiếp đến tài khoản của {presentation.recipient}. Vui lòng kiểm tra đúng tên chủ tài khoản trước khi chuyển.</p></PolicyNotice>
-                  </div>
-                </div>
-              </div>
-
-              )}
+              {canReport && !showReportForm && <TransactionSafetyNotice kind="transfer" />}
               {/* TRẠNG THÁI HIỆN TẠI */}
               {isConfirmed && (
                 <div className={`p-4 sm:p-5 rounded-2xl border flex items-start gap-3.5 ${toneClasses[paymentStatus("CONFIRMED").tone]}`}>
@@ -648,7 +635,7 @@ function ScopedPaymentModal({
                   <div className="flex items-center justify-between pb-3 border-b border-border/70">
                     <h3 className="text-sm font-bold text-foreground uppercase tracking-wider flex items-center gap-2">
                       <Building2 className="w-4 h-4 text-primary" />
-                      <span>Thông tin tài khoản nhận tiền</span>
+                      <span>Thông tin tài khoản {presentation.recipient}</span>
                     </h3>
                     <button
                       type="button"
@@ -1157,7 +1144,7 @@ function ScopedPaymentModal({
                   {/* Mô tả nghiệp vụ & Action Buttons */}
                   <div className="space-y-3 pt-2.5 border-t border-primary/20">
                     <p className="text-xs text-muted-foreground italic">
-                      * Chủ nhà sẽ kiểm tra chứng từ và đối chiếu với tài khoản ngân hàng trước khi xác nhận.
+                      Hãy lưu chứng từ. Bên nhận sẽ kiểm tra tiền vào tài khoản trước khi xác nhận.
                     </p>
 
                     <div className="flex items-center justify-end gap-3">

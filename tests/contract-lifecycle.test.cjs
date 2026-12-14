@@ -23,6 +23,7 @@ function load(source, lifecycle, namespace = false) {
     : name === "react" ? (lifecycle ? mockReact : React)
     : name === "next/link" ? { default: ({ children, ...props }) => React.createElement("a", props, children) }
     : name === "next/image" ? { default: ({ unoptimized, ...props }) => React.createElement("img", props) }
+    : name === "@/components/payment/TransactionSafetyNotice" ? require("./helpers/transaction-safety.cjs")
     : name === "@/components/payment/PaymentHandover" ? require("./helpers/payment-handover.cjs")
     : name === "./SettlementPaymentPanel" ? { default: () => null }
     : ["@/components/payment/PaymentReceiptActions"].includes(name) ? { default: () => null }

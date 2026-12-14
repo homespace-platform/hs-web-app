@@ -1,5 +1,6 @@
 "use client";
 
+import { receiptCheck } from "@/components/payment/TransactionSafetyNotice";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CreditCard, Loader2, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
@@ -128,7 +129,7 @@ export default function RentalDepositQuickViewModal({request,onClose,onUpdated,o
     let reason="";
     if(received) {
       if(!await confirm({title:"Xác nhận đã nhận đủ tiền?",confirmLabel:"Đã nhận đủ tiền",
-        description:`Bạn xác nhận đã thực nhận đủ ${formatVND(current.payment.totalAmount)}${current.payment.paymentMethod === "CASH" ? " bằng tiền mặt" : " vào tài khoản ngân hàng"}.`}))return;
+        description: receiptCheck(formatVND(current.payment.totalAmount), current.payment.paymentMethod === "CASH")}))return;
     } else {
       const answer=await askReason({title:"Chưa nhận đủ tiền",label:"Lý do",minLength:1,tone:"warning",confirmLabel:"Gửi lý do",
         description:"Người thuê sẽ thấy lý do để kiểm tra và báo lại."});

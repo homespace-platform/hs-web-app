@@ -61,7 +61,8 @@ const testReact = { ...React, useState(initial) {
   return React.useState(index < initialStates.length ? initialStates[index] : initial);
 } };
 const Detail = load(detailSource, name => name === "@/components/common/PolicyDialog" ? { PolicyNotice: ({ summary, children, text }) => require("react").createElement("div", null, summary, children, text), PolicyConsent: () => null }
-  : name === "@/components/payment/PaymentHandover" ? require("./helpers/payment-handover.cjs")
+  : name === "@/components/payment/TransactionSafetyNotice" ? require("./helpers/transaction-safety.cjs")
+    : name === "@/components/payment/PaymentHandover" ? require("./helpers/payment-handover.cjs")
   : name === "react" ? testReact
   : name === "@/components/common/ActionDialog" ? { useActionDialog: () => ({ confirm: async () => true, askReason: async () => "lý do", dialog: null }) }
   : ["@/components/payment/PaymentReceiptActions"].includes(name) ? { default: () => null }

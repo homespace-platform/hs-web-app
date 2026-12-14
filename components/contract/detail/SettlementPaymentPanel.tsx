@@ -1,4 +1,5 @@
 "use client";
+import TransactionSafetyNotice, { receiptCheck } from "@/components/payment/TransactionSafetyNotice";
 import { PolicyNotice } from "@/components/common/PolicyDialog";
 import PaymentHandover, { PaymentMethodInfo } from "@/components/payment/PaymentHandover";
 import PaymentReceiptActions from "@/components/payment/PaymentReceiptActions";
@@ -54,7 +55,7 @@ export default function SettlementPaymentPanel({ payment, isLandlord, refresh }:
   const canTransfer = !payment.paymentBlocked && payer && ["AWAITING_TRANSFER", "REJECTED", "OVERDUE"].includes(payment.status);
   const title = payment.type === "INITIAL_PAYMENT_REFUND" ? refund ? "Hoàn tiền · Chủ nhà → Người thuê" : "Hoàn tiền · Người thuê → Chủ nhà" : payment.type === "DEPOSIT_ADJUSTMENT" ? refund ? "Hoàn chênh lệch cọc · Chủ nhà → Người thuê" : "Bổ sung cọc · Người thuê → Chủ nhà" : refund ? "Hoàn cọc · Chủ nhà → Người thuê" : "Quyết toán còn thiếu · Người thuê → Chủ nhà";
   async function receive() {
-    if (await confirm({ title: "Xác nhận đã nhận tiền?", description: `Chỉ xác nhận khi bạn đã nhận đủ ${money(payment.totalAmount)}${payment.paymentMethod === "CASH" ? " bằng tiền mặt" : " vào tài khoản"}.`, confirmLabel: "Đã nhận đủ", tone: "warning" }))
+    if (await confirm({ title: "Xác nhận đã nhận tiền?", description: receiptCheck(money(payment.totalAmount), payment.paymentMethod === "CASH"), confirmLabel: "Đã nhận đủ", tone: "warning" }))
       void perform(() => paymentService.confirmReceipt(payment.id, payment.payerReportedAt));
   }
   return <div className="space-y-3 rounded-2xl border border-border bg-card p-4 text-sm shadow-sm">
@@ -68,6 +69,7 @@ export default function SettlementPaymentPanel({ payment, isLandlord, refresh }:
     <PaymentHandover payment={payment} payer={payer} busy={busy} onUpdated={refresh} />
     <details open={payment.status !== "CONFIRMED"} className="space-y-3"><summary className="cursor-pointer font-medium">Thông tin thanh toán & chứng từ</summary>
     {!payment.paymentBlocked && payment.status !== "CONFIRMED" && <p className="text-muted-foreground">Hạn thanh toán: {payment.dueAt ? new Date(payment.dueAt).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) : "—"}. Bên nhận cần kiểm tra số tiền thực nhận trước khi xác nhận.</p>}
+    {canTransfer && <TransactionSafetyNotice kind="settlement" />}
     {!payment.paymentBlocked && (canTransfer || payment.paymentMethod !== "CASH") && <><p>{payment.payeeBankAccountSnapshot?.bankName} · STK: <strong>{payment.payeeBankAccountSnapshot?.accountNumber}</strong> · {payment.payeeBankAccountSnapshot?.accountHolderName}</p>
     <p>Nội dung chuyển khoản: <strong className="font-mono">{payment.transferReference}</strong></p></>}
     {canTransfer && payment.qrImageUrl && <Image unoptimized src={payment.qrImageUrl} alt="QR quyết toán" width={180} height={180} className="rounded-xl border border-border" />}

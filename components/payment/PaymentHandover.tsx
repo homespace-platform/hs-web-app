@@ -106,8 +106,10 @@ function HandoverDialog({ payment, payer, busy, onUpdated, close }: Props & { cl
     <div className="my-4 rounded-xl bg-primary/5 p-3">
       <p>{payment.direction === "LANDLORD_TO_TENANT" ? "Chủ nhà → Người thuê" : "Người thuê → Chủ nhà"}</p>
       <p className="text-xl font-bold tabular-nums text-primary">{amount}</p>
-      <p className="mt-1 text-muted-foreground">{payer ? "Chỉ báo sau khi đã giao tiền. Nếu không có bằng chứng, hãy nhờ bên nhận xác nhận trực tiếp trên HomeSpace."
-        : "Khoản này sẽ được xác nhận ngay. Bên trả không cần gửi yêu cầu hay thanh toán lần nữa."}</p>
+      <p className="mt-2 text-sm leading-relaxed">
+        {payer ? "HomeSpace không giữ tiền. Hãy gặp đúng người nhận ở nơi an toàn và cùng kiểm đếm tiền. Giữ biên nhận hoặc chỉ chụp ảnh, quay video khi cả hai đồng ý. Nếu thiếu bằng chứng, bên nhận cần xác nhận thủ công."
+          : "Hãy kiểm đếm tiền mặt hoặc kiểm tra tiền đã vào tài khoản của bạn. Đừng chỉ dựa vào ảnh giao dịch. Khi bạn xác nhận, bên trả không cần báo lại."}
+      </p>
     </div>
     <form onSubmit={event => { event.stopPropagation(); void handleSubmit(submit)(event); }}>
       <fieldset disabled={isSubmitting || busy} className="min-w-0 space-y-4">

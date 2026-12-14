@@ -1,5 +1,6 @@
 "use client";
 
+import { receiptCheck } from "@/components/payment/TransactionSafetyNotice";
 import { PolicyNotice } from "@/components/common/PolicyDialog";
 import { useActionDialog } from "@/components/common/ActionDialog";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -132,14 +133,14 @@ function RentalOnboardingPanelBody({ rentalRequestId, isLandlord, onUpdated, onS
     if (p.paymentBlocked) return;
     if (kind === "pay") return setPaymentId(p.id);
     if (kind === "confirm") {
-      if (await confirm({ title: "Xác nhận đã nhận đủ tiền?", description: `Bạn xác nhận đã nhận đủ ${money(p.totalAmount)}${p.paymentMethod === "CASH" ? " bằng tiền mặt" : " vào tài khoản"}. Chỉ xác nhận khi đã kiểm tra số tiền thực nhận.`, confirmLabel: "Đã nhận đủ tiền" }))
+      if (await confirm({ title: "Xác nhận đã nhận đủ tiền?", description: receiptCheck(money(p.totalAmount), p.paymentMethod === "CASH"), confirmLabel: "Đã nhận đủ tiền" }))
         void action(() => paymentService.confirmReceipt(p.id, p.payerReportedAt));
     } else if (kind === "reject") {
       const note = await askReason({ title: "Chưa nhận đủ tiền", label: "Lý do", minLength: 1, tone: "warning", confirmLabel: "Gửi lý do", description: "Bên trả tiền sẽ nhận được lý do này." });
       if (note) void action(() => paymentService.rejectReceipt(p.id, { reason: note }, p.payerReportedAt));
     } else if (kind === "reviewCash" || kind === "reviewBank") {
       const cash = kind === "reviewCash";
-      const note = await askReason({ title: cash ? "Xác nhận đã nhận đủ tiền mặt?" : "Xác nhận đã nhận đủ chuyển khoản?", label: "Ghi chú", minLength: 10, confirmLabel: "Xác nhận đã nhận đủ", description: `Chỉ xác nhận khi đã nhận đủ ${money(p.totalAmount)}. Phương thức này sẽ được ghi trên biên nhận.` });
+      const note = await askReason({ title: cash ? "Xác nhận đã nhận đủ tiền mặt?" : "Xác nhận đã nhận đủ chuyển khoản?", label: "Ghi chú", minLength: 10, confirmLabel: "Xác nhận đã nhận đủ", description: `${receiptCheck(money(p.totalAmount), cash)} Phương thức này sẽ được ghi trên biên nhận.` });
       if (note) void action(() => service.review(rentalRequestId, p.id, true, note, cash ? "CASH" : "BANK_TRANSFER"));
     } else if (kind === "reviewReopen") {
       const note = await askReason({ title: "Chưa nhận tiền, mở lại thanh toán", label: "Ghi chú", minLength: 10, tone: "warning", confirmLabel: "Mở lại thanh toán", description: "Ghi rõ chưa nhận được tiền; người thuê được mở lại hạn thanh toán." });

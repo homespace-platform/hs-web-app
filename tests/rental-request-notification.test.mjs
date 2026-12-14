@@ -353,6 +353,7 @@ function onboardingFixture() {
     '@/lib/rental-onboarding-read': { readOnboarding: (id) => onboardingApi.refresh(id) },
     '@/services/payment-request.service': {}, '@/services/storage.service': {},
     '@/utils/apiError': { getApiErrorMessage: (_error, fallback) => fallback }, './useRentalRequestSync': sync,
+    '@/components/payment/TransactionSafetyNotice': nodeRequire('./helpers/transaction-safety.cjs'),
     '@/components/common/PolicyDialog': { PolicyNotice: nullComponent },
     '@/components/common/ActionDialog': { useActionDialog: () => ({ confirm: async () => true, askReason: async () => null, dialog: null }) } };
   for (const name of ['./RentalPaymentModal', './DepositAgreementPanel',

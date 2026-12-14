@@ -1,5 +1,6 @@
 "use client";
 
+import TransactionSafetyNotice from "@/components/payment/TransactionSafetyNotice";
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import Image from "next/image";
 import {
@@ -1144,6 +1145,8 @@ export default function RentalRequestModal({
               className="w-full p-2.5 text-xs rounded-xl border border-input bg-background focus:outline-hidden focus:ring-1 focus:ring-primary text-foreground resize-none"
             />
           </div>
+
+          <TransactionSafetyNotice kind="request" />
 
           {/* 10. FOOTER ACTIONS */}
           <label className="flex items-start gap-2 rounded-xl border p-3 text-xs leading-relaxed">

@@ -1,4 +1,5 @@
 "use client";
+import TransactionSafetyNotice, { receiptCheck } from "@/components/payment/TransactionSafetyNotice";
 import VndMoneyInput from "@/components/ui/vnd-money-input";
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -273,7 +274,7 @@ export default function MonthlyInvoicesSection({ contractId, rentalRequestId, co
   }
 
   async function confirmReceipt(payment: PaymentRequest) {
-    const ok = await confirm({ title: "Xác nhận đã nhận tiền?", description: `Chỉ xác nhận khi bạn đã nhận đủ ${money(payment.totalAmount)}${payment.paymentMethod === "CASH" ? " bằng tiền mặt" : " vào tài khoản"}.`, confirmLabel: "Đã nhận đủ", tone: "warning" });
+    const ok = await confirm({ title: "Xác nhận đã nhận tiền?", description: receiptCheck(money(payment.totalAmount), payment.paymentMethod === "CASH"), confirmLabel: "Đã nhận đủ", tone: "warning" });
     if (ok) void perform(payment.id, () => paymentRequestService.confirmReceipt(payment.id, payment.payerReportedAt), "Đã xác nhận thanh toán.");
   }
 
@@ -451,6 +452,9 @@ export default function MonthlyInvoicesSection({ contractId, rentalRequestId, co
               <p className="text-base font-semibold">Thanh toán trực tiếp cho chủ nhà</p>
               {(isTenant || isLandlord) && <PaymentHandover payment={payment} payer={isTenant} busy={!!busy} onUpdated={refresh} />}
               {!payment.paymentBlocked && (payment.paymentMethod !== "CASH" || payment.status === "REJECTED") && <>
+              {isTenant && ["AWAITING_TRANSFER", "OVERDUE", "REJECTED"].includes(payment.status) &&
+                (!firstRent || !payment.dueAt || new Date(invoice.serverNow) < new Date(payment.dueAt)) &&
+                <TransactionSafetyNotice kind="invoice" />}
               <dl className="grid gap-x-4 gap-y-2 sm:grid-cols-2">
                 <div><dt className="text-muted-foreground">Ngân hàng</dt><dd className="font-medium">{payment.payeeBankAccountSnapshot?.bankName || payment.payeeBankAccountSnapshot?.bankCode}</dd></div>
                 <div><dt className="text-muted-foreground">Số tài khoản</dt><dd className="font-semibold">{payment.payeeBankAccountSnapshot?.accountNumber}</dd></div>

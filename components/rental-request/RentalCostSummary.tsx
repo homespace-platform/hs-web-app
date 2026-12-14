@@ -74,7 +74,7 @@ export function RentalCostSummary({
           </strong>
         </div>
         <p className="mt-2 text-[11px] text-muted-foreground">
-          {plan.depositOnly && deposit === 0 ? "Bạn được miễn cọc, không cần chuyển tiền giữ chỗ. " : "Chuyển trực tiếp cho chủ nhà. "}HomeSpace không nhận hoặc giữ tiền.
+          {plan.depositOnly && deposit === 0 ? "Bạn được miễn cọc, không cần chuyển tiền giữ chỗ." : "Thanh toán trực tiếp cho chủ nhà sau khi yêu cầu được duyệt."}
         </p>
       </div>
 

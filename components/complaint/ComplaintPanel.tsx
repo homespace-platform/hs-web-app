@@ -1,4 +1,5 @@
 "use client";
+import TransactionSafetyNotice from "@/components/payment/TransactionSafetyNotice";
 import { PolicyNotice } from "@/components/common/PolicyDialog";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -115,7 +116,8 @@ export default function ComplaintPanel({rentalRequestId,initialComplaintId,atten
       {modalOpen&&<>
         <header className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b bg-card p-4"><h2 id={actionGroup} className="font-bold">{creating?"Mở khiếu nại mới":"Khiếu nại & hỗ trợ"}</h2><button type="button" className={button} disabled={busy} onClick={close} aria-label="Đóng cửa sổ khiếu nại">Đóng</button></header>
         <div className="space-y-4 p-4 sm:p-5">
-          <PolicyNotice tone="neutral" title="Hướng dẫn khiếu nại & hỗ trợ" summary="Gửi thông tin, đính kèm chứng cứ và chuyển HomeSpace khi cần."><p>Gửi thông tin, đính kèm chứng cứ và chuyển HomeSpace khi cần. Thay đổi hợp đồng hoặc xử lý tiền thực hiện ở chức năng tương ứng.</p></PolicyNotice>
+          {creating ? <TransactionSafetyNotice kind="complaint" /> :
+          <PolicyNotice tone="neutral" title="Hướng dẫn khiếu nại & hỗ trợ" summary="Gửi thông tin, đính kèm chứng cứ và chuyển HomeSpace khi cần."><p>Gửi thông tin, đính kèm chứng cứ và chuyển HomeSpace khi cần. Thay đổi hợp đồng hoặc xử lý tiền thực hiện ở chức năng tương ứng.</p></PolicyNotice>}
           {error&&<p role="alert" className="rounded-lg border border-rose-200 p-3 text-rose-700">{error}</p>}
           <div className="flex flex-wrap justify-between gap-2"><button type="button" className={button} disabled={busy||loading} onClick={()=>{setLoading(true);void refresh();}}>Tải lại</button>{creating?<button type="button" className={button} disabled={busy} onClick={()=>{resetDraft();setCreating(false);}}>Xem hồ sơ đã có</button>:<button type="button" className={button} disabled={busy||loading||!createGate.allowed} title={createGate.title} onClick={openNew}>Mở khiếu nại mới</button>}</div>
           {loading&&!scoped.length&&!creating&&<p role="status">Đang tải hồ sơ…</p>}

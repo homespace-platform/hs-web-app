@@ -13,6 +13,7 @@ function compile(file, dependencies = {}) {
   return moduleRef.exports;
 }
 const presentation = compile("lib/payment-transfer-presentation.ts").paymentTransferPresentation;
+const safety = require("./helpers/transaction-safety.cjs");
 const line = (type, amount, displayName) => ({ id: type, type, amount, displayName });
 const refund = {
   id: "refund", rentalRequestId: "rental", payerId: "owner", payeeId: "tenant", type: "INITIAL_PAYMENT_REFUND",
@@ -36,6 +37,7 @@ function fixture(options = {}) {
     useRef: initial => ({ current: initial === false ? true : initial }), useEffect() {}, useCallback: fn => fn };
   const Modal = compile("components/rental-request/RentalPaymentModal.tsx", {
     react: hooks,
+    "@/components/payment/TransactionSafetyNotice": safety,
     "@/components/payment/PaymentHandover": require("./helpers/payment-handover.cjs"),
     "@/components/common/PolicyDialog": { PolicyNotice: ({ summary, children, text }) => require("react").createElement("div", null, summary, children, text), PolicyConsent: () => null },
     "@/hooks/useAgreementChangeSync": { useNotificationChangeSync() {} },
@@ -61,8 +63,18 @@ function find(node, predicate) {
   return predicate(node) ? node : find(node.props?.children, predicate);
 }
 
+test("receipt reminders distinguish cash from bank transfers and preserve the amount", () => {
+  assert.match(safety.receiptCheck("500.000 ₫", true), /kiểm đếm tiền mặt.*500.000 ₫/);
+  assert.match(safety.receiptCheck("500.000 ₫", false), /tài khoản.*500.000 ₫.*ảnh chuyển khoản/);
+});
+test("the complaint dialog explains both outcomes only under the termination choice", () => {
+  const html = renderToStaticMarkup(React.createElement(safety.default, { kind: "complaint" }));
+  assert.match(html, /<details\b[^>]*>.*7 ngày.*tiền cọc giữ nguyên.*Nếu chọn chấm dứt/);
+  assert.match(html, /chủ nhà được giữ phần cọc còn lại.*phải hoàn phần cọc còn giữ trong 15 ngày/);
+});
 test("existing refund without allocation shows its actual one-million total instead of two zero rent/deposit rows", () => {
   const f = fixture();
+  assert.match(f.html, /HomeSpace không giữ tiền/);
   assert.match(f.html, /Chi tiết khoản hoàn/); assert.match(f.html, /Hoàn khoản thanh toán đã nhận/);
   assert.match(f.html, /1\.000\.000/); assert.match(f.html, /tài khoản người thuê/);
   assert.doesNotMatch(f.html, /Chi tiết tiền thuê tháng đầu \/ cọc|Tiền thuê kỳ đầu|Tiền đặt cọc|Chuyển 100% trực tiếp cho chủ nhà/);
@@ -104,12 +116,13 @@ test("reported and confirmed refund states refer to tenant receipt instead of la
   const reported = fixture({ payment: { status: "TRANSFER_REPORTED" } });
   assert.match(reported.html, /chờ người thuê xác nhận/); assert.doesNotMatch(reported.html, /chủ nhà xác nhận/);
   const confirmed = fixture({ payment: { status: "CONFIRMED" } });
+  assert.doesNotMatch(confirmed.html, /Trước khi chuyển khoản/);
   assert.match(confirmed.html, /Người thuê đã xác nhận nhận đủ tiền hoàn/); assert.doesNotMatch(confirmed.html, /Chủ nhà đã xác nhận nhận đủ tiền/);
 });
 test("disputed refunds keep details available without a QR or transfer form", () => {
   const blocked = fixture({ payment: { paymentBlocked: true, qrImageUrl: "/qr" }, report: true });
   assert.match(blocked.html, /đang có khiếu nại/);
-  assert.doesNotMatch(blocked.html, /<form|VietQR|Sao chép toàn bộ thông tin chuyển khoản/);
+  assert.doesNotMatch(blocked.html, /Trước khi chuyển khoản|<form|VietQR|Sao chép toàn bộ thông tin chuyển khoản/);
 });
 test("report submits the payment amount and exact refund ID without reading the rental quote", async () => {
   const f = fixture({ report: true });

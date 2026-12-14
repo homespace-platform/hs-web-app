@@ -46,7 +46,7 @@ export const contractStatus = (status?: string | null, kind: "LEASE" | "DEPOSIT"
 
 const PAYMENT: Record<string, Labeled> = {
   AWAITING_TRANSFER: { label: "Chưa thanh toán", tone: "warning" },
-  TRANSFER_REPORTED: { label: "Đã báo chuyển · chờ xác nhận", tone: "info" },
+  TRANSFER_REPORTED: { label: "Đã báo thanh toán · chờ xác nhận", tone: "info" },
   CONFIRMED: { label: "Đã xác nhận", tone: "success" },
   REJECTED: { label: "Chứng từ chưa được chấp nhận", tone: "danger" },
   OVERDUE: { label: "Đã quá hạn", tone: "danger" },
@@ -87,15 +87,15 @@ const TAB_OF: Record<NextActionCode, DetailTab> = {
 const tabForNextAction = (code?: NextActionCode | null): DetailTab => (code && TAB_OF[code]) || "overview";
 
 const COPY: Record<NextActionCode, Partial<Record<Role, string>> & { other?: string; hint?: string }> = {
-  PAY_DEPOSIT: { TENANT: "Chuyển khoản tiền giữ chỗ", LANDLORD: "Chờ người thuê chuyển khoản giữ chỗ", hint: "Hoàn tất trước hạn để giữ phòng." },
-  CONFIRM_DEPOSIT: { LANDLORD: "Xác nhận đã nhận tiền giữ chỗ", TENANT: "Chờ chủ nhà xác nhận tiền giữ chỗ", hint: "Chỉ xác nhận khi tiền đã vào tài khoản." },
+  PAY_DEPOSIT: { TENANT: "Thanh toán tiền giữ chỗ", LANDLORD: "Chờ người thuê thanh toán giữ chỗ", hint: "Hoàn tất trước hạn để giữ phòng." },
+  CONFIRM_DEPOSIT: { LANDLORD: "Xác nhận đã nhận tiền giữ chỗ", TENANT: "Chờ chủ nhà xác nhận tiền giữ chỗ", hint: "Chỉ xác nhận khi bạn đã nhận đủ tiền." },
   REVIEW_PAYMENT: { LANDLORD: "Kiểm tra khoản chuyển cần xử lý", TENANT: "Chờ chủ nhà kiểm tra khoản chuyển", hint: "Khoản chuyển bị từ chối hoặc quá hạn xác nhận." },
   PREPARE_DEPOSIT_AGREEMENT: { other: "Hệ thống đang chuẩn bị hợp đồng cọc", hint: "Không cần chuyển thêm tiền. Trang sẽ tự cập nhật." },
   SIGN_DEPOSIT_LANDLORD: { LANDLORD: "Ký số hợp đồng cọc", TENANT: "Chờ chủ nhà ký hợp đồng cọc", hint: "Chủ nhà ký trước, người thuê ký sau." },
   SIGN_DEPOSIT_TENANT: { TENANT: "Ký số hợp đồng cọc", LANDLORD: "Chờ người thuê ký hợp đồng cọc", hint: "Quá hạn ký, chủ nhà có thể mở lại hạn." },
   WAIT_START: { other: "Chờ đến ngày bắt đầu thuê", hint: "Tiền thuê tháng đầu và ký hợp đồng thuê sẽ mở vào ngày này." },
-  PAY_FIRST_RENT: { TENANT: "Chuyển khoản tiền thuê tháng đầu", LANDLORD: "Chờ người thuê chuyển tiền tháng đầu", hint: "Không thu lại tiền cọc." },
-  FIRST_RENT_OVERDUE: { LANDLORD: "Tiền tháng đầu đã quá hạn", TENANT: "Tiền tháng đầu đã quá hạn", hint: "Người thuê cần chuyển khoản sớm; chủ nhà có thể gửi thông báo xử lý." },
+  PAY_FIRST_RENT: { TENANT: "Thanh toán tiền thuê tháng đầu", LANDLORD: "Chờ người thuê trả tiền tháng đầu", hint: "Không thu lại tiền cọc." },
+  FIRST_RENT_OVERDUE: { LANDLORD: "Tiền tháng đầu đã quá hạn", TENANT: "Tiền tháng đầu đã quá hạn", hint: "Người thuê cần thanh toán sớm; chủ nhà có thể gửi thông báo xử lý." },
   CONFIRM_FIRST_RENT: { LANDLORD: "Xác nhận đã nhận tiền thuê tháng đầu", TENANT: "Chờ chủ nhà xác nhận tiền tháng đầu" },
   PREPARE_LEASE: { other: "Hệ thống đang soạn hợp đồng thuê", hint: "Không cần chuyển tiền lần nữa. Hệ thống tự thử lại." },
   LEASE_TEMPLATE_REQUIRED: { other: "Chưa có mẫu hợp đồng phù hợp", hint: "Vui lòng liên hệ hỗ trợ để được cấu hình mẫu." },
@@ -105,7 +105,7 @@ const COPY: Record<NextActionCode, Partial<Record<Role, string>> & { other?: str
   RESPOND_DEFAULT_NOTICE: { TENANT: "Phản hồi thông báo quá hạn", LANDLORD: "Chờ người thuê phản hồi thông báo", hint: "Nếu hết hạn không hoàn tất, hệ thống hủy giữ phòng." },
   DECIDE_CANCELLATION: { LANDLORD: "Quyết định đề nghị hủy", TENANT: "Chờ chủ nhà quyết định đề nghị hủy" },
   RESOLUTION_IN_PROGRESS: { other: "Đang xử lý hồ sơ trước thuê", hint: "Xem đề nghị và phản hồi ở mục Hủy / kết thúc." },
-  SEND_REFUND: { LANDLORD: "Chuyển khoản hoàn tiền cho người thuê", TENANT: "Chờ chủ nhà chuyển khoản hoàn tiền" },
+  SEND_REFUND: { LANDLORD: "Hoàn tiền cho người thuê", TENANT: "Chờ chủ nhà hoàn tiền" },
   CONFIRM_REFUND: { TENANT: "Xác nhận đã nhận tiền hoàn", LANDLORD: "Chờ người thuê xác nhận nhận tiền hoàn", hint: "Sau một khoảng thời gian không phản hồi, hệ thống sẽ tự xác nhận." },
   NONE: {},
 };

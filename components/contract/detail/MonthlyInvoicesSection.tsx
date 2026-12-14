@@ -19,6 +19,7 @@ import { MeterReadingInput, MeterReadingSummary } from "./MeterReading";
 import InvoiceLineCalculation from "./InvoiceLineCalculation";
 import { chooseInvoice } from "@/lib/payment-module";
 import { findInvoicePayment } from "@/lib/invoice-list";
+import PaymentHandover, { PaymentMethodInfo } from "@/components/payment/PaymentHandover";
 import PaymentReceiptActions from "@/components/payment/PaymentReceiptActions";
 import ComplaintPanel from "@/components/complaint/ComplaintPanel";
 
@@ -250,6 +251,11 @@ export default function MonthlyInvoicesSection({ contractId, rentalRequestId, co
     try {
       const current = await paymentRequestService.getPaymentRequest(payment.id);
       if (!aliveRef.current) return; // account/path changed while checking: do not upload or report under the new session
+      if (current.paymentBlocked) {
+        toast.error("Khoản này đang được xử lý khiếu nại.");
+        await refresh();
+        return;
+      }
       if (current.totalAmount !== payment.totalAmount) {
         toast.error("Số tiền hóa đơn đã thay đổi. Vui lòng kiểm tra lại QR và số tiền trước khi báo chuyển khoản.");
         await refresh();
@@ -267,13 +273,13 @@ export default function MonthlyInvoicesSection({ contractId, rentalRequestId, co
   }
 
   async function confirmReceipt(payment: PaymentRequest) {
-    const ok = await confirm({ title: "Xác nhận đã nhận tiền?", description: `Chỉ xác nhận khi tài khoản của bạn đã nhận đủ ${money(payment.totalAmount)} cho khoản chuyển này.`, confirmLabel: "Đã nhận đủ", tone: "warning" });
-    if (ok) void perform(payment.id, () => paymentRequestService.confirmReceipt(payment.id), "Đã xác nhận thanh toán.");
+    const ok = await confirm({ title: "Xác nhận đã nhận tiền?", description: `Chỉ xác nhận khi bạn đã nhận đủ ${money(payment.totalAmount)}${payment.paymentMethod === "CASH" ? " bằng tiền mặt" : " vào tài khoản"}.`, confirmLabel: "Đã nhận đủ", tone: "warning" });
+    if (ok) void perform(payment.id, () => paymentRequestService.confirmReceipt(payment.id, payment.payerReportedAt), "Đã xác nhận thanh toán.");
   }
 
   async function rejectReceipt(payment: PaymentRequest) {
-    const reason = await askReason({ title: "Không chấp nhận chứng từ?", description: "Người thuê sẽ thấy lý do này và có thể gửi lại chứng từ.", label: "Lý do", minLength: 5, confirmLabel: "Gửi lý do", tone: "danger" });
-    if (reason) void perform(payment.id, () => paymentRequestService.rejectReceipt(payment.id, { reason }), "Đã gửi lý do không chấp nhận chứng từ.");
+    const reason = await askReason({ title: "Chưa nhận đủ tiền?", description: "Người thuê sẽ thấy lý do để kiểm tra và báo lại.", label: "Lý do", minLength: 5, confirmLabel: "Gửi lý do", tone: "danger" });
+    if (reason) void perform(payment.id, () => paymentRequestService.rejectReceipt(payment.id, { reason }, payment.payerReportedAt), "Đã gửi lý do chưa xác nhận.");
   }
 
   async function viewProof(storageId: string) {
@@ -343,7 +349,7 @@ export default function MonthlyInvoicesSection({ contractId, rentalRequestId, co
           EXTENSION_PENDING: "Đang chờ chủ nhà duyệt yêu cầu dời hạn thanh toán. Phí phạt tạm dừng; nếu từ chối hoặc hết hạn phản hồi, phí sẽ được tính bù.",
           PAYMENT_EXTENDED: invoice.lateFeeExempt ? "Đã dời hạn thanh toán theo quyết định cũ miễn tăng phí cho hóa đơn này." : "Đã dời hạn thanh toán. Trong hạn mới không tăng phí; nếu vẫn trả trễ, phí tiếp tục theo hợp đồng và giới hạn của hóa đơn.",
           UNPAID: "Hóa đơn đã phát hành, đang chờ người thuê thanh toán.",
-          PAYMENT_REMINDER: "Sắp đến hạn thanh toán. Người thuê vui lòng kiểm tra số tiền và chuyển khoản.",
+          PAYMENT_REMINDER: "Sắp đến hạn thanh toán. Người thuê vui lòng kiểm tra số tiền và thanh toán.",
           OVERDUE: invoice.lateFeeExempt ? "Đã trễ hạn. Quyết định dời hạn cũ miễn tăng phí vẫn được giữ; nghĩa vụ thanh toán còn tồn tại." : "Hóa đơn quá hạn, kể cả sau khi dời hạn. Phí theo hợp đồng tiếp tục cộng trong giới hạn của hóa đơn và cập nhật trên QR.",
           OVERDUE_ACTION_REQUIRED: invoice.unilateralTermination?.status === "ENDED"
             ? "Hợp đồng đã chấm dứt theo quyết định đơn phương. Công nợ hóa đơn vẫn cần thanh toán; bàn giao được xác nhận riêng."
@@ -353,7 +359,7 @@ export default function MonthlyInvoicesSection({ contractId, rentalRequestId, co
                 ? "Đã nhận khiếu nại đúng hạn, đang chờ chủ nhà quyết định. Tự chấm dứt đang tạm dừng."
                 : "Đã quá hạn 5 ngày: chủ nhà cần ghi nhận phương án xử lý bên dưới.",
           UNDER_REVIEW: payment?.status === "TRANSFER_REPORTED"
-            ? "Đã báo chuyển và gửi chứng từ, đang chờ chủ nhà xác nhận nhận tiền. Phí phạt tạm dừng tăng trong lúc chờ xử lý."
+            ? "Đã báo thanh toán, đang chờ chủ nhà xác nhận nhận tiền. Phí phạt tạm dừng tăng trong lúc chờ xử lý."
             : "Khoản thanh toán đang chờ xác nhận; phí phạt tạm dừng tăng trong lúc chờ xử lý.",
           PAID: "Đã xác nhận thanh toán.",
           DEFERRED: `${invoice.overdueActions.some((action) => action.type === "AUTOMATIC_ROLLOVER") ? "Hệ thống đã tự chốt công nợ sau 10 ngày quá hạn" : "Chủ nhà đã cho phép cộng dồn khoản nợ này"} để cộng vào hóa đơn kỳ kế tiếp. Phí phạt đã dừng tăng; bạn vẫn có thể thanh toán hóa đơn này trước khi chuyển nợ.`,
@@ -435,13 +441,16 @@ export default function MonthlyInvoicesSection({ contractId, rentalRequestId, co
             {(invoice.electricityAutoFilled || invoice.waterAutoFilled) && <p className="rounded-xl bg-amber-500/10 p-3 text-sm text-amber-800 dark:text-amber-200">
               Chỉ số {invoice.electricityAutoFilled && invoice.waterAutoFilled ? "điện và nước" : invoice.electricityAutoFilled ? "điện" : "nước"} được hệ thống tạm điền bằng chỉ số đầu kỳ do chưa cập nhật trong 24 giờ. Phần tiêu thụ tạm tính bằng 0, không phải số đo thực tế.
             </p>}
-            {invoice.lateFeeAmount > 0 && invoice.status !== "ROLLED_OVER" && <p className="text-sm text-destructive">Trong tổng trên có {money(invoice.lateFeeAmount)} phí chậm thanh toán. {invoice.lateFeeExempt ? "Phí đã chốt, không tăng thêm cho hóa đơn này." : "Nếu đã chuyển tiền, hãy gửi chứng từ để tạm dừng tăng phí."}</p>}
-            {!firstRent && <PaymentExtensionPanel invoice={invoice} isLandlord={isLandlord} isTenant={isTenant} refresh={refresh} />}
-            {!firstRent && <OverdueActionsPanel invoice={invoice} contractActive={contractActive} isLandlord={isLandlord} isTenant={isTenant} refresh={async () => { await refresh(); await onUpdated?.(); }} />}
-            {firstRent && payment && payment.totalAmount !== invoice.totalAmount && <PolicyNotice tone="neutral" title="Khoản chuyển gốc" summary="Chỉ chuyển một lần theo QR gốc; không cộng cọc vào tổng hóa đơn tiền thuê."><p>Khoản chuyển gốc {money(payment.totalAmount)} bao gồm tiền thuê {money(invoice.totalAmount)} và cọc theo bảng kê. Chỉ chuyển một lần theo QR gốc; không cộng cọc vào tổng hóa đơn tiền thuê.</p></PolicyNotice>}
-            {firstRent && payment && invoice.status === "PAID" && <div className="space-y-2 rounded-2xl border border-border bg-background p-3 text-sm"><p>Khoản chuyển gốc: <strong>{payment.transferReference}</strong> · Đã xác nhận: {dateTime(payment.confirmedAt)}</p>{payment.evidences?.map((e,index)=><button type="button" key={e.id} className="block min-h-9 font-semibold text-primary underline" onClick={()=>void viewProof(e.storageObjectId)}>Xem chứng từ {index+1}</button>)}</div>}
+            {invoice.lateFeeAmount > 0 && invoice.status !== "ROLLED_OVER" && <p className="text-sm text-destructive">Trong tổng trên có {money(invoice.lateFeeAmount)} phí chậm thanh toán. {invoice.lateFeeExempt ? "Phí đã chốt, không tăng thêm cho hóa đơn này." : "Nếu đã trả tiền, hãy báo thanh toán để tạm dừng tăng phí."}</p>}
+            {!firstRent && !payment?.paymentBlocked && <PaymentExtensionPanel invoice={invoice} isLandlord={isLandlord} isTenant={isTenant} refresh={refresh} />}
+            {!firstRent && !payment?.paymentBlocked && <OverdueActionsPanel invoice={invoice} contractActive={contractActive} isLandlord={isLandlord} isTenant={isTenant} refresh={async () => { await refresh(); await onUpdated?.(); }} />}
+            {payment && <PaymentMethodInfo payment={payment} />}
+            {firstRent && payment && !payment.paymentBlocked && payment.paymentMethod !== "CASH" && payment.totalAmount !== invoice.totalAmount && <PolicyNotice tone="neutral" title="Khoản chuyển gốc" summary="Chỉ chuyển một lần theo QR gốc; không cộng cọc vào tổng hóa đơn tiền thuê."><p>Khoản chuyển gốc {money(payment.totalAmount)} bao gồm tiền thuê {money(invoice.totalAmount)} và cọc theo bảng kê. Chỉ chuyển một lần theo QR gốc; không cộng cọc vào tổng hóa đơn tiền thuê.</p></PolicyNotice>}
+            {firstRent && payment && invoice.status === "PAID" && <div className="space-y-2 rounded-2xl border border-border bg-background p-3 text-sm"><p>{payment.paymentMethod !== "CASH" && <>Khoản chuyển gốc: <strong>{payment.transferReference}</strong> · </>}Đã xác nhận: {dateTime(payment.confirmedAt)}</p>{payment.evidences?.map((e,index)=><button type="button" key={e.id} className="block min-h-9 font-semibold text-primary underline" onClick={()=>void viewProof(e.storageObjectId)}>Xem chứng từ {index+1}</button>)}</div>}
             {payment && !["PAID","ROLLED_OVER","CANCELLED"].includes(invoice.status) && <div className="space-y-3 rounded-2xl border border-border bg-background p-3 text-sm sm:p-4">
-              <p className="text-base font-semibold">Chuyển khoản trực tiếp cho chủ nhà</p>
+              <p className="text-base font-semibold">Thanh toán trực tiếp cho chủ nhà</p>
+              {(isTenant || isLandlord) && <PaymentHandover payment={payment} payer={isTenant} busy={!!busy} onUpdated={refresh} />}
+              {!payment.paymentBlocked && (payment.paymentMethod !== "CASH" || payment.status === "REJECTED") && <>
               <dl className="grid gap-x-4 gap-y-2 sm:grid-cols-2">
                 <div><dt className="text-muted-foreground">Ngân hàng</dt><dd className="font-medium">{payment.payeeBankAccountSnapshot?.bankName || payment.payeeBankAccountSnapshot?.bankCode}</dd></div>
                 <div><dt className="text-muted-foreground">Số tài khoản</dt><dd className="font-semibold">{payment.payeeBankAccountSnapshot?.accountNumber}</dd></div>
@@ -458,19 +467,20 @@ export default function MonthlyInvoicesSection({ contractId, rentalRequestId, co
                 <button type="button" disabled={busy === payment.id} onClick={() => void report(payment)}
                   className="min-h-11 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50">Tôi đã chuyển khoản</button>
               </div>}
-              {payment.status === "TRANSFER_REPORTED" && <p className="text-primary">{isLandlord ? "Người thuê đã báo chuyển và gửi chứng từ — vui lòng kiểm tra và xác nhận đã nhận tiền." : "Đã báo chuyển, đã gửi chứng từ — chờ chủ nhà xác nhận."}</p>}
-              {payment.status === "REJECTED" && <p className="text-destructive">Chủ nhà chưa chấp nhận chứng từ: {payment.rejectedReason || "Vui lòng kiểm tra và gửi lại."}</p>}
+              </>}
+              {!payment.paymentBlocked && payment.status === "TRANSFER_REPORTED" && <p className="text-primary">{isLandlord ? "Người thuê đã báo thanh toán. Vui lòng kiểm tra số tiền thực nhận." : "Đã báo thanh toán, đang chờ chủ nhà xác nhận."}</p>}
+              {payment.status === "REJECTED" && <p className="text-destructive">Chủ nhà chưa xác nhận: {payment.rejectedReason || "Vui lòng kiểm tra và gửi lại."}</p>}
               {payment.evidences?.length > 0 && <div className="space-y-1">
                 <p className="font-semibold">Chứng từ đã gửi:</p>
                 {payment.evidences.map((evidence, index) => <button key={evidence.id} type="button"
                   onClick={() => void viewProof(evidence.storageObjectId)}
                   className="block min-h-9 text-sm font-semibold text-primary underline underline-offset-2">Xem chứng từ {index + 1}</button>)}
               </div>}
-              {isLandlord && payment.status === "TRANSFER_REPORTED" && <div className="flex flex-wrap items-center gap-2">
+              {!payment.paymentBlocked && isLandlord && payment.status === "TRANSFER_REPORTED" && <div className="flex flex-wrap items-center gap-2">
                 <button type="button" disabled={busy === payment.id} onClick={() => void confirmReceipt(payment)}
                   className="min-h-11 rounded-xl bg-emerald-600 px-4 text-sm font-semibold text-white hover:bg-emerald-600/90 disabled:opacity-50">Xác nhận đã nhận tiền</button>
                 <button type="button" disabled={busy === payment.id} onClick={() => void rejectReceipt(payment)}
-                  className="min-h-11 rounded-xl border border-destructive/40 px-4 text-sm font-semibold text-destructive hover:bg-destructive/10 disabled:opacity-50">Không chấp nhận chứng từ</button>
+                  className="min-h-11 rounded-xl border border-destructive/40 px-4 text-sm font-semibold text-destructive hover:bg-destructive/10 disabled:opacity-50">Chưa nhận đủ tiền</button>
               </div>}
             </div>}
           </>}

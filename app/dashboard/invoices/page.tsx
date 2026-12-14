@@ -76,8 +76,8 @@ function History() {
         </button>
       ) : (
         <>
-          <PolicyNotice tone="neutral" title="Lịch sử thanh toán" summary="Mỗi khoản tiền đã được bên nhận xác nhận có một phiếu riêng.">
-            <p>Mỗi khoản tiền đã được bên nhận xác nhận có một phiếu riêng. Dữ liệu trên phiếu được giữ nguyên để đối chiếu.</p>
+          <PolicyNotice tone="neutral" title="Lịch sử thanh toán" summary="Mỗi khoản đã xác nhận có một phiếu riêng.">
+            <p>Phiếu ghi rõ phương thức thanh toán bằng tiền mặt hoặc chuyển khoản. Dữ liệu trên phiếu được giữ nguyên để đối chiếu.</p>
           </PolicyNotice>
           {contractId && (
             <p className="text-sm text-muted-foreground">

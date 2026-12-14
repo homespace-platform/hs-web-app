@@ -264,7 +264,7 @@ function transport({ socketEnabled = true, pushFails = false } = {}) {
   const Component = load('components/notification/NotificationTransport.tsx', {
     ...popupMocks(notifications),
     react: runtime.hooks, 'next/link': Link, 'next/navigation': { usePathname: () => '/dashboard/properties' },
-    'lucide-react': icons, 'socket.io-client': { io: () => socket }, '@/hooks/usePermission': { useFeatureGate: () => ({ allowed: true, title: undefined, guard: () => true }), usePermission: () => true }, '@/lib/permissions': { PERMISSIONS: new Proxy({}, { get: (_, key) => key }) }, '@/features/auth/useAuth': { useAuth: () => auth },
+    'lucide-react': icons, 'socket.io-client': { io: () => socket }, '@/hooks/usePermission': { useFeatureGate: () => ({ allowed: true, title: undefined, guard: () => true }), usePermission: () => true }, '@/features/auth/useAuth': { useAuth: () => auth },
     '@/lib/keycloak': { token: 'test-token', updateToken: async () => {} }, '@/services/notification.service': notifications,
     '@/services/notification-push.service': { startPush: callback => { pushCallback = callback; return pushFails ? Promise.reject(new Error('unsupported')) : Promise.resolve(() => { stopped++; }); } },
   }, { ...timers.globals, document, window, navigator: { serviceWorker: worker },
@@ -298,7 +298,8 @@ test('membership socket and recovery signal order changes without looping unread
   f.document.visibilityState = 'hidden'; f.fire('notification:new', notice); await f.runtime.settle();
   assert.equal(f.signals.find(e => e.type === 'membership-changed' && e.orderId).orderId, 'member-order'); assert.equal(f.runtime.tree, null);
   f.document.visibilityState = 'visible'; f.fire('notification:new', { ...notice, id: 'member-2' }); await f.runtime.settle();
-  assert.match(html(f.runtime), /Chờ đối soát/);
+  assert.match(html(f.runtime), /Thanh toán · Đang xử lý/);
+  assert.match(html(f.runtime), /Cần đối soát/);
   f.fire('connect'); f.window.fire('focus'); f.push();
   assert.equal(f.signals.filter(e => e.type === 'membership-changed' && !e.orderId).length, 3);
   f.cleanup(); assert.equal(f.timers.size, 0);
@@ -357,9 +358,21 @@ function onboardingFixture() {
   for (const name of ['./RentalPaymentModal', './DepositAgreementPanel',
     '@/components/payment/PaymentReceiptActions', '@/components/payment/DepositLedgerSummary',
     '@/components/complaint/ComplaintPanel', './RentalWorkflowPanel']) mocks[name] = nullComponent;
+  mocks['@/lib/rental-labels'] = load('lib/rental-labels.ts');
+  mocks['@/lib/rental-request-presentation'] = load('lib/rental-request-presentation.ts', mocks);
+  mocks['./OnboardingPaymentCard'] = mocks['./OnboardingStepper'] = nullComponent;
+  const form = hookRuntime();
+  mocks['./EarlierStart'] = load('components/rental-request/EarlierStart.tsx', { ...mocks, react: form.hooks,
+    '@/lib/rental-start-change-quick-view': load('lib/rental-start-change-quick-view.ts') });
   const Component = load('components/rental-request/RentalOnboardingPanel.tsx', mocks, { ...timers.globals, document }).default;
-  runtime.mount(Component, { rentalRequestId: REQUEST, isLandlord: false });
-  return { runtime, timers, notifications: notifications.notificationService, calls,
+  const panel = Component({ rentalRequestId: REQUEST, isLandlord: false });
+  runtime.mount(panel.type, panel.props);
+  const formInputs = () => {
+    const child = elements(runtime.tree).find(n => n.type === mocks['./EarlierStart'].EarlierStartForm);
+    assert.ok(child);
+    return elements(form.mount(child.type, child.props)).filter(n => n.type === 'input' || n.type === 'textarea');
+  };
+  return { runtime, timers, formInputs, notifications: notifications.notificationService, calls,
     view: () => ({ rentalRequestId: REQUEST, stage: 'AWAITING_INITIAL_PAYMENT', askerRole: 'TENANT',
       canRequestEarlierStart: true, startsOn: '2026-12-01', endExclusive: '2027-12-01',
       serverNow: '2026-11-13T12:00:00Z', payments: [], startChanges: [] }) };
@@ -376,14 +389,14 @@ test('onboarding shares in-flight POST across polling/realtime and preserves typ
   f.calls[0].resolve(f.view()); await f.runtime.settle();
   const open = elements(f.runtime.tree).find(n => n.type === 'button' && String(n.props.children).includes('bắt đầu hợp đồng sớm'));
   assert.ok(open, 'earlier-start action available'); open.props.onClick(); await f.runtime.settle();
-  const inputs = elements(f.runtime.tree).filter(n => n.type === 'input' || n.type === 'textarea');
+  const inputs = f.formInputs();
   assert.equal(inputs.length, 2);
   inputs[0].props.onChange({ target: { value: '2026-11-25' } });
   inputs[1].props.onChange({ target: { value: 'Đang nhập nội dung chưa gửi' } }); await f.runtime.settle();
   f.notifications.notifyRentalRequestChanged(REQUEST); await f.timers.advance(250); assert.equal(f.calls.length, 2);
   await f.timers.advance(15000); assert.equal(f.calls.length, 2, 'poll shares the pending refresh');
   f.calls[1].resolve({ ...f.view(), stage: 'REQUIRES_REVIEW' }); await f.runtime.settle();
-  const preserved = elements(f.runtime.tree).filter(n => n.type === 'input' || n.type === 'textarea');
+  const preserved = f.formInputs();
   assert.equal(preserved[0].props.value, '2026-11-25'); assert.equal(preserved[1].props.value, 'Đang nhập nội dung chưa gửi');
   f.runtime.unmount(); assert.equal(f.timers.size, 0);
 });

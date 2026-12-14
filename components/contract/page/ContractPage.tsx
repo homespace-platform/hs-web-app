@@ -13,6 +13,7 @@ import type { ContractResponse } from "@/types/contract.type";
 import { deriveNextStep, primaryLabel, type NextStep, type StepLink } from "./nextStep";
 import { Pill, TabBody } from "./ui";
 import { PageDataContext } from "./pageData";
+import LeaseManagement from "./LeaseManagement";
 import { usePolledRead } from "./usePolledRead";
 
 const PREFIX = "contract";
@@ -37,6 +38,7 @@ interface Props {
   available: DetailTab[];
   /** Bumped after a panel changed something, so the derived next step reloads. */
   syncTick: number;
+  onManagementUpdated: () => Promise<void>;
   header: ReactNode;
   panels: Partial<Record<DetailTab, ReactNode>>;
   /** A tab that stays mounted (hidden) when inactive, e.g. the draft form that a "Lưu" button elsewhere submits. */
@@ -54,7 +56,7 @@ function StepExtra({ step }: { step: NextStep }) {
 
 export default function ContractPage({
   perspective, role, actorId, contract, preActive, nextAction, onboardingMessage, onboardingLoaded, onboardingError, onRetryOnboarding,
-  tab, setTab, available, syncTick, header, panels, keepMounted,
+  tab, setTab, available, syncTick, onManagementUpdated, header, panels, keepMounted,
 }: Props) {
   const workspace = useAmendmentWorkspace();
   const root = !preActive && !contract.parentContractId && POST_ACTIVE.includes(contract.status);
@@ -125,6 +127,8 @@ export default function ContractPage({
         </div>
       ) : null}
       {card}
+      {root && contract.agreementKind !== "DEPOSIT" && <LeaseManagement key={actorId} id={contract.id} actorId={actorId}
+        landlord={perspective === "landlord"} onUpdated={onManagementUpdated} />}
       <DetailTabs tabs={tabs} active={active} onChange={setTab} idPrefix={PREFIX} />
       <TabBody id={panelId(PREFIX, active)} labelledBy={tabId(PREFIX, active)}>{panels[active]}</TabBody>
       {keepMounted && keepMounted !== active ? <div hidden>{panels[keepMounted]}</div> : null}

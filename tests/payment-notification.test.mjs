@@ -6,7 +6,7 @@ import { load, hookRuntime, clock, events, service, deferred, nullComponent, ico
 const ID = 'cb856b21-5fbf-4d33-b7f7-fd54d5ce7867';
 const OTHER = '82a1fb41-2882-4dc3-b6e7-eb5fbb9f9d2e';
 const types = ['PAYMENT_REQUEST_CREATED', 'PAYMENT_OBLIGATION_OVERDUE', 'PAYMENT_TRANSFER_REPORTED', 'PAYMENT_RECEIPT_CONFIRMED', 'PAYMENT_RECEIPT_REJECTED',
-  'PAYMENT_REFUND_AUTO_CONFIRM_SOON', 'PAYMENT_RECEIPT_AUTO_CONFIRM_SOON', 'PAYMENT_RECEIPT_AUTO_CONFIRMED'];
+  'PAYMENT_REFUND_AUTO_CONFIRM_SOON', 'PAYMENT_RECEIPT_AUTO_CONFIRM_SOON', 'PAYMENT_RECEIPT_AUTO_CONFIRMED', 'PAYMENT_CASH_RECEIPT_NEEDED'];
 const flatten = node => node == null || typeof node !== 'object' ? [] : [node, ...React.Children.toArray(node.props?.children).flatMap(flatten)];
 const row = (id = ID, status = 'REJECTED') => ({ id, status, type: 'INITIAL_PAYMENT_REFUND', payerId: 'owner', payeeId: 'tenant',
   totalAmount: 3000000, transferReference: 'TESTREF', lineItems: [], direction: 'LANDLORD_TO_TENANT' });
@@ -22,6 +22,7 @@ function fixture() {
   const mocks = { react: runtime.hooks, 'next/link': Link, 'next/navigation': { useSearchParams: () => new URLSearchParams(search) },
     'lucide-react': icons, sonner: { toast: { success() {} } }, '@/hooks/usePermission': { useFeatureGate: () => ({ allowed: true, title: undefined, guard: () => true }), usePermission: () => true }, '@/lib/permissions': { PERMISSIONS: new Proxy({}, { get: (_, key) => key }) }, '@/features/auth/useAuth': { useAuth: () => auth },
     '@/services/notification.service': notifications,
+    '@/components/common/PolicyDialog': { PolicyNotice: nullComponent },
     '@/components/contract/detail/SettlementPaymentPanel': Panel,
     '@/lib/contract-routes': load('lib/contract-routes.ts'), '@/lib/payment-transfer-presentation': load('lib/payment-transfer-presentation.ts'),
     '@/services/payment-request.service': { getMyPaymentRequests() { const call = deferred(); requests.push(call); return call.promise; } } };
@@ -35,8 +36,9 @@ function fixture() {
     resolve(i, rows = [row()]) { requests[i].resolve(rows); } };
 }
 
-test('all 5 routed payment tags are distinct, while legacy and prototype names keep fallback', () => {
+test('routed payment tags cover both methods, while legacy and prototype names keep fallback', () => {
   const api = service();
+  assert.equal(api.getNotificationTag({ category: 'PAYMENT', type: 'PAYMENT_TRANSFER_REPORTED' }), 'Đã báo thanh toán');
   for (const type of types) {
     assert.equal(api.isRoutedPaymentType(type), true);
     assert.notEqual(api.getNotificationTag({ category: 'PAYMENT', type }), 'Thanh toán');
@@ -59,7 +61,7 @@ test('landing selects terminal refund rows from authorized list without another 
   const f = fixture(); f.mountBody(); f.resolve(0, [row(ID, 'CONFIRMED'), row(OTHER, 'CANCELLED')]); await f.runtime.settle();
   assert.ok(flatten(f.runtime.tree).find(n => n.props?.['data-payment-id'] === ID)?.props['aria-current']);
   assert.ok(f.focused.includes(ID)); f.select(OTHER); assert.equal(f.requests.length, 1); assert.ok(f.focused.includes(OTHER));
-  f.select('unknown'); assert.match(html(f.runtime), /Không tìm thấy yêu cầu chuyển khoản/); assert.equal(f.requests.length, 1);
+  f.select('unknown'); assert.match(html(f.runtime), /Không tìm thấy yêu cầu thanh toán/); assert.equal(f.requests.length, 1);
   f.runtime.unmount();
 });
 
@@ -88,6 +90,7 @@ test('a failed old GET still honors a pending notice and later background errors
   const f = fixture(); f.mountBody(); f.notifications.notifyPaymentChanged(ID); await f.timers.advance(250);
   f.requests[0].reject(new Error('old read failed')); await f.runtime.settle(); assert.equal(f.requests.length, 2);
   f.resolve(1); await f.runtime.settle();
+  flatten(f.runtime.tree).find(n => n.props?.children === 'Mở thao tác hoàn tiền').props.onClick(); await f.runtime.settle();
   f.notifications.notifyPaymentChanged(ID); await f.timers.advance(250); f.requests[2].reject(new Error('offline')); await f.runtime.settle();
   assert.match(html(f.runtime), /Chưa cập nhật được dữ liệu/);
   assert.equal(flatten(f.runtime.tree).filter(n => n.type === Panel).length, 1); f.runtime.unmount();
@@ -96,8 +99,9 @@ test('a failed old GET still honors a pending notice and later background errors
 test('silent action refresh keeps stable card keys and panel mounted; late old-account reads stop on cleanup', async () => {
   const f = fixture(); f.mountBody(); f.resolve(0, [row(), row(OTHER)]); await f.runtime.settle();
   const keys = flatten(f.runtime.tree).filter(n => n.props?.['data-payment-id']).map(n => n.key);
-  const panel = flatten(f.runtime.tree).find(n => n.type === Panel); void panel.props.onUpdated();
-  assert.equal(flatten(f.runtime.tree).filter(n => n.type === Panel).length, 2);
+  flatten(f.runtime.tree).find(n => n.props?.children === 'Mở thao tác hoàn tiền').props.onClick(); await f.runtime.settle();
+  const panel = flatten(f.runtime.tree).find(n => n.type === Panel); void panel.props.refresh();
+  assert.deepEqual(flatten(f.runtime.tree).filter(n => n.type === Panel).map(n => n.props.payment.id), [ID]);
   f.resolve(1, [row(ID, 'CONFIRMED'), row(OTHER)]); await f.runtime.settle();
   assert.deepEqual(flatten(f.runtime.tree).filter(n => n.props?.['data-payment-id']).map(n => n.key), keys);
   f.notifications.notifyPaymentChanged(); await f.timers.advance(250); f.runtime.unmount();
@@ -140,7 +144,7 @@ test('refund actions open on demand from the authorized list, preserve cancellat
   }
   for (const actor of ['outsider', '']) {
     const f = fixture(); f.mountBody(ID, false, actor); f.resolve(0, [row()]); await f.runtime.settle();
-    assert.match(html(f.runtime), /Không tìm thấy yêu cầu chuyển khoản/);
+    assert.match(html(f.runtime), /Không tìm thấy yêu cầu thanh toán/);
     assert.equal(flatten(f.runtime.tree).filter(n => n.props?.payment || n.props?.['data-payment-id']).length, 0); f.runtime.unmount();
   }
 });

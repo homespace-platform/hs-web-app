@@ -12,7 +12,7 @@ export interface InfoCardData { title: string; rows: [string, ReactNode][] }
 
 const SHORTCUTS: Record<Exclude<DetailTab, "overview">, { icon: typeof FileText; hint: string }> = {
   sign: { icon: FileSignature, hint: "Ký số, xem PDF và bằng chứng blockchain" },
-  payment: { icon: CreditCard, hint: "Chuyển khoản, xác nhận và sổ tiền cọc" },
+  payment: { icon: CreditCard, hint: "Thanh toán, xác nhận và sổ tiền cọc" },
   end: { icon: XCircle, hint: "Hủy, gia hạn, phụ lục và khiếu nại" },
   content: { icon: FileText, hint: "Toàn bộ điều khoản của hợp đồng" },
   history: { icon: History, hint: "Phụ lục, phiên bản tài liệu, nhật ký" },

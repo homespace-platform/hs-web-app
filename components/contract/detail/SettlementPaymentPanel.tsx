@@ -1,5 +1,6 @@
 "use client";
 import { PolicyNotice } from "@/components/common/PolicyDialog";
+import PaymentHandover, { PaymentMethodInfo } from "@/components/payment/PaymentHandover";
 import PaymentReceiptActions from "@/components/payment/PaymentReceiptActions";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
@@ -37,7 +38,7 @@ export default function SettlementPaymentPanel({ payment, isLandlord, refresh }:
       const current = await paymentService.getPaymentRequest(payment.id);
       if (!alive.current) return;
       if (current.id !== payment.id || current.payerId !== payment.payerId || current.payeeId !== payment.payeeId
-        || current.direction !== payment.direction || current.totalAmount !== payment.totalAmount
+        || current.paymentBlocked || current.direction !== payment.direction || current.totalAmount !== payment.totalAmount
         || !["AWAITING_TRANSFER", "REJECTED", "OVERDUE"].includes(current.status)) throw new Error("Khoản chuyển khoản đã thay đổi; hãy tải lại.");
       const proofStorageId = await storageService.uploadPaymentProof(proof, payment.id);
       if (!alive.current) return;
@@ -50,11 +51,11 @@ export default function SettlementPaymentPanel({ payment, isLandlord, refresh }:
     catch (error) { tab?.close(); toast.error(getApiErrorMessage(error, "Không mở được chứng từ.")); }
   }
   const status = paymentStatus(payment.status);
-  const canTransfer = payer && ["AWAITING_TRANSFER", "REJECTED", "OVERDUE"].includes(payment.status);
+  const canTransfer = !payment.paymentBlocked && payer && ["AWAITING_TRANSFER", "REJECTED", "OVERDUE"].includes(payment.status);
   const title = payment.type === "INITIAL_PAYMENT_REFUND" ? refund ? "Hoàn tiền · Chủ nhà → Người thuê" : "Hoàn tiền · Người thuê → Chủ nhà" : payment.type === "DEPOSIT_ADJUSTMENT" ? refund ? "Hoàn chênh lệch cọc · Chủ nhà → Người thuê" : "Bổ sung cọc · Người thuê → Chủ nhà" : refund ? "Hoàn cọc · Chủ nhà → Người thuê" : "Quyết toán còn thiếu · Người thuê → Chủ nhà";
   async function receive() {
-    if (await confirm({ title: "Xác nhận đã nhận tiền?", description: `Chỉ xác nhận khi tài khoản của bạn đã nhận đủ ${money(payment.totalAmount)}.`, confirmLabel: "Đã nhận đủ", tone: "warning" }))
-      void perform(() => paymentService.confirmReceipt(payment.id));
+    if (await confirm({ title: "Xác nhận đã nhận tiền?", description: `Chỉ xác nhận khi bạn đã nhận đủ ${money(payment.totalAmount)}${payment.paymentMethod === "CASH" ? " bằng tiền mặt" : " vào tài khoản"}.`, confirmLabel: "Đã nhận đủ", tone: "warning" }))
+      void perform(() => paymentService.confirmReceipt(payment.id, payment.payerReportedAt));
   }
   return <div className="space-y-3 rounded-2xl border border-border bg-card p-4 text-sm shadow-sm">
     <div className="flex flex-wrap items-start justify-between gap-2">
@@ -63,22 +64,24 @@ export default function SettlementPaymentPanel({ payment, isLandlord, refresh }:
     </div>
     <p>Số tiền: <strong className="tabular-nums">{money(payment.totalAmount)}</strong>{payment.status === "OVERDUE" ? " · Đã quá hạn nhưng vẫn phải thanh toán" : ""}</p>
     {payment.status === "CONFIRMED" && <p className="text-emerald-700 dark:text-emerald-300">Đã xác nhận nhận đủ tiền{(payment.payeeConfirmedAt || payment.confirmedAt) ? ` · ${new Date((payment.payeeConfirmedAt || payment.confirmedAt)!).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}` : ""}.</p>}
-    <details open={payment.status !== "CONFIRMED"} className="space-y-3"><summary className="cursor-pointer font-medium">Thông tin chuyển khoản & chứng từ</summary>
-    {payment.status !== "CONFIRMED" && <p className="text-muted-foreground">Hạn thanh toán: {payment.dueAt ? new Date(payment.dueAt).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) : "—"}. Bên nhận cần kiểm tra tài khoản và xác nhận nhận tiền.</p>}
-    <p>{payment.payeeBankAccountSnapshot?.bankName} · STK: <strong>{payment.payeeBankAccountSnapshot?.accountNumber}</strong> · {payment.payeeBankAccountSnapshot?.accountHolderName}</p>
-    <p>Nội dung chuyển khoản: <strong className="font-mono">{payment.transferReference}</strong></p>
+    <PaymentMethodInfo payment={payment} />
+    <PaymentHandover payment={payment} payer={payer} busy={busy} onUpdated={refresh} />
+    <details open={payment.status !== "CONFIRMED"} className="space-y-3"><summary className="cursor-pointer font-medium">Thông tin thanh toán & chứng từ</summary>
+    {!payment.paymentBlocked && payment.status !== "CONFIRMED" && <p className="text-muted-foreground">Hạn thanh toán: {payment.dueAt ? new Date(payment.dueAt).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) : "—"}. Bên nhận cần kiểm tra số tiền thực nhận trước khi xác nhận.</p>}
+    {!payment.paymentBlocked && (canTransfer || payment.paymentMethod !== "CASH") && <><p>{payment.payeeBankAccountSnapshot?.bankName} · STK: <strong>{payment.payeeBankAccountSnapshot?.accountNumber}</strong> · {payment.payeeBankAccountSnapshot?.accountHolderName}</p>
+    <p>Nội dung chuyển khoản: <strong className="font-mono">{payment.transferReference}</strong></p></>}
     {canTransfer && payment.qrImageUrl && <Image unoptimized src={payment.qrImageUrl} alt="QR quyết toán" width={180} height={180} className="rounded-xl border border-border" />}
     {canTransfer && <div className="flex flex-wrap items-center gap-2">
       <input aria-label="Chứng từ quyết toán" type="file" accept="image/*,.pdf" className="max-w-full text-sm" onChange={e => setProof(e.target.files?.[0] ?? null)} />
       <button type="button" disabled={busy} onClick={() => void report()} className="inline-flex min-h-11 items-center rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50">Tôi đã chuyển khoản</button>
     </div>}
     {(payment.evidences || []).map((e, i) => <button key={e.id} type="button" onClick={() => void viewProof(e.storageObjectId)} className="block min-h-9 text-sm font-semibold text-primary underline">Xem chứng từ {i + 1}</button>)}
-    {!payer && payment.status === "TRANSFER_REPORTED" && <div className="flex flex-wrap items-center gap-2">
+    {!payment.paymentBlocked && !payer && payment.status === "TRANSFER_REPORTED" && <div className="flex flex-wrap items-center gap-2">
       <button type="button" disabled={busy} onClick={() => void receive()} className="inline-flex min-h-11 items-center rounded-xl bg-emerald-600 px-4 text-sm font-semibold text-white hover:bg-emerald-600/90 disabled:opacity-50">Xác nhận đã nhận tiền</button>
       <input aria-label="Lý do từ chối chứng từ" value={reason} onChange={e => setReason(e.target.value)} placeholder="Lý do chưa chấp nhận (từ 10 ký tự)" className="min-h-11 min-w-0 flex-1 rounded-xl border border-border bg-background px-3 text-sm" />
-      <button type="button" disabled={busy || reason.trim().length < 10} onClick={() => void perform(() => paymentService.rejectReceipt(payment.id, { reason }))} className="inline-flex min-h-11 items-center rounded-xl border border-destructive/40 px-4 text-sm font-semibold text-destructive hover:bg-destructive/10 disabled:opacity-50">Không chấp nhận chứng từ</button>
+      <button type="button" disabled={busy || reason.trim().length < 10} onClick={() => void perform(() => paymentService.rejectReceipt(payment.id, { reason }, payment.payerReportedAt))} className="inline-flex min-h-11 items-center rounded-xl border border-destructive/40 px-4 text-sm font-semibold text-destructive hover:bg-destructive/10 disabled:opacity-50">Chưa nhận đủ tiền</button>
     </div>}
-    {payment.rejectedReason && <p className="text-destructive">Lý do không chấp nhận chứng từ: {payment.rejectedReason}</p>}
+    {payment.rejectedReason && <p className="text-destructive">Lý do chưa xác nhận: {payment.rejectedReason}</p>}
     </details>
     {payment.status==="CONFIRMED" && payment.totalAmount>0 && <PaymentReceiptActions paymentId={payment.id}/>}
     {dialog}

@@ -476,7 +476,7 @@ export default function ContractDetailView({ perspective }: { perspective: "land
   const status = contractStatus(contract.status, isDepositKind ? "DEPOSIT" : "LEASE");
   const pageProps = {
     perspective, role, actorId: profile.id, contract, nextAction, onboardingMessage: onboarding?.message,
-    onboardingLoaded: Boolean(onboarding), onboardingError, onRetryOnboarding: reloadOnboarding, tab, setTab, syncTick,
+    onboardingLoaded: Boolean(onboarding), onboardingError, onRetryOnboarding: reloadOnboarding, tab, setTab, syncTick, onManagementUpdated: afterUpdate,
   };
   const statusProps = { statusLabel: status.label, statusClassName: toneClasses[status.tone] };
 

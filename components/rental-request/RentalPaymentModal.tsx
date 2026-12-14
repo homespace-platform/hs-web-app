@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import QRCode from "qrcode";
 import { toast } from "sonner";
+import PaymentHandover, { PaymentMethodInfo } from "@/components/payment/PaymentHandover";
 import paymentRequestService from "@/services/payment-request.service";
 import storageService from "@/services/storage.service";
 import type {
@@ -128,9 +129,9 @@ function ScopedPaymentModal({
           const next = paymentId ? await paymentRequestService.getPaymentRequest(paymentId) : await paymentRequestService.getInitialPaymentByRentalRequestId(request.id);
           if (!alive.current) return;
           if ((paymentId && next.id !== paymentId) || next.rentalRequestId !== request.id
-            || (profile?.id !== next.payerId && profile?.id !== next.payeeId)) throw new Error("Không tìm thấy khoản chuyển khoản hoặc bạn không có quyền xem.");
+            || (profile?.id !== next.payerId && profile?.id !== next.payeeId)) throw new Error("Không tìm thấy khoản thanh toán hoặc bạn không có quyền xem.");
           setPayment(next);
-        } catch (err) { if (alive.current) toast.error(getApiErrorMessage(err, "Không thể tải thông tin yêu cầu chuyển khoản.")); }
+        } catch (err) { if (alive.current) toast.error(getApiErrorMessage(err, "Không thể tải thông tin yêu cầu thanh toán.")); }
       } while (dirty.current && alive.current);
       } finally { inflight.current = null; if (alive.current) setLoading(false); }
     })();
@@ -255,7 +256,7 @@ function ScopedPaymentModal({
   const isRejected = payment?.status === "REJECTED";
   // Server refuses a new report after the deadline of a deposit / first-rent transfer: only the landlord can reconcile or reopen.
   const windowClosed = transferWindowClosed(payment, nowMs);
-  const canReport = Boolean(payment && profile?.id === payment.payerId && !windowClosed && ["AWAITING_TRANSFER", "REJECTED", "OVERDUE"].includes(payment.status));
+  const canReport = Boolean(payment && !payment.paymentBlocked && profile?.id === payment.payerId && !windowClosed && ["AWAITING_TRANSFER", "REJECTED", "OVERDUE"].includes(payment.status));
 
   function copyToClipboard(text: string, label: string) {
     navigator.clipboard.writeText(text);
@@ -476,7 +477,7 @@ function ScopedPaymentModal({
           evidenceUploadSessionId: mobileSessionId,
         };
 
-        const updated = await paymentRequestService.reportTransfer(payment.id, payload);
+        const updated = await paymentRequestService.reportTransfer(payment.id, payload, mobileEvidence?.storageId);
         if (!alive.current) return;
         setPayment(updated);
         setShowReportForm(false);
@@ -510,7 +511,7 @@ function ScopedPaymentModal({
               className="text-lg sm:text-xl font-bold text-foreground flex items-center gap-2.5"
             >
               <CreditCard className="w-6 h-6 text-primary shrink-0" />
-              <span>Phiếu hướng dẫn chuyển khoản trực tiếp</span>
+              <span>Thanh toán trực tiếp</span>
             </h2>
             <p className="text-xs sm:text-sm text-muted-foreground truncate">
               Yêu cầu thuê #{request.id.slice(0, 8).toUpperCase()} {payment?.transferReference ? `• Ref: ${payment.transferReference}` : ""}
@@ -531,7 +532,7 @@ function ScopedPaymentModal({
           {loading ? (
             <div className="py-16 flex flex-col items-center justify-center gap-3 text-muted-foreground">
               <Loader2 className="w-8 h-8 animate-spin text-primary" />
-              <span className="text-xs font-medium">Đang tải thông tin chuyển khoản...</span>
+              <span className="text-xs font-medium">Đang tải thông tin thanh toán...</span>
             </div>
           ) : !payment ? (
             <div className="py-12 text-center text-sm text-muted-foreground space-y-2">
@@ -540,7 +541,10 @@ function ScopedPaymentModal({
             </div>
           ) : (
             <>
-              {/* 1. CẢNH BÁO VAI TRÒ HOMESPACE */}
+              <PaymentMethodInfo payment={payment} />
+              {!showReportForm && <PaymentHandover payment={payment} payer={profile?.id === payment.payerId}
+                busy={submitting || !!mobileSessionId} onUpdated={updated => { setPayment(updated); onPaymentSuccess?.(updated); }} />}
+              {!payment.paymentBlocked && (payment.paymentMethod !== "CASH" || isRejected) && (
               <div className="rounded-2xl border border-blue-200 bg-blue-50/80 p-4 sm:p-5 text-sm text-blue-950 dark:border-blue-900/50 dark:bg-blue-950/40 dark:text-blue-200">
                 <div className="flex items-start gap-3.5">
                   <ShieldCheck className="h-6 w-6 shrink-0 text-blue-600 dark:text-blue-400 mt-0.5" />
@@ -553,6 +557,7 @@ function ScopedPaymentModal({
                 </div>
               </div>
 
+              )}
               {/* TRẠNG THÁI HIỆN TẠI */}
               {isConfirmed && (
                 <div className={`p-4 sm:p-5 rounded-2xl border flex items-start gap-3.5 ${toneClasses[paymentStatus("CONFIRMED").tone]}`}>
@@ -560,25 +565,25 @@ function ScopedPaymentModal({
                   <div className="space-y-1 text-sm">
                     <p className="font-bold text-base">{presentation.refund ? "Người thuê đã xác nhận nhận đủ tiền hoàn" : "Chủ nhà đã xác nhận nhận đủ tiền"}</p>
                     <p className="text-xs sm:text-sm opacity-90">
-                      Khoản chuyển đã được xác nhận. Xem tiến trình hồ sơ để biết bước tiếp theo.
+                      Khoản thanh toán đã được xác nhận. Xem tiến trình hồ sơ để biết bước tiếp theo.
                     </p>
                   </div>
                 </div>
               )}
 
-              {isReported && (
+              {isReported && !payment.paymentBlocked && (
                 <div className={`p-4 sm:p-5 rounded-2xl border flex items-start gap-3.5 ${toneClasses[paymentStatus("TRANSFER_REPORTED").tone]}`}>
                   <Clock className="w-5 h-5 mt-0.5 shrink-0 text-amber-600" />
                   <div className="space-y-1 text-sm">
-                    <p className="font-bold text-base">Đã gửi chứng từ — chờ {presentation.recipient} xác nhận</p>
+                    <p className="font-bold text-base">{payment.paymentMethod === "CASH" ? "Đã báo giao tiền mặt" : "Đã gửi chứng từ"} — chờ {presentation.recipient} xác nhận</p>
                     <p className="text-xs sm:text-sm opacity-90">
-                      Chứng từ chuyển khoản đã được gửi. Bên nhận đang kiểm tra tài khoản ngân hàng để xác nhận giao dịch.
+                      {payment.paymentMethod === "CASH" ? "Bạn không cần thanh toán lại trong khi chờ xác nhận." : "Chứng từ chuyển khoản đã được gửi. Bên nhận đang kiểm tra tài khoản ngân hàng để xác nhận giao dịch."}
                     </p>
                   </div>
                 </div>
               )}
 
-              {isRejected && (
+              {isRejected && !payment.paymentBlocked && (
                 <div className={`p-4 sm:p-5 rounded-2xl border flex items-start gap-3.5 ${toneClasses[paymentStatus("REJECTED").tone]}`}>
                   <Ban className="w-5 h-5 mt-0.5 shrink-0 text-red-600" />
                   <div className="space-y-1 text-sm">
@@ -590,8 +595,8 @@ function ScopedPaymentModal({
                     )}
                     <p className="text-xs sm:text-sm opacity-90">
                       {windowClosed
-                        ? "Đã quá hạn chuyển khoản nên chưa thể gửi lại chứng từ. Nếu bạn đã chuyển tiền, hãy nhờ chủ nhà đối soát hoặc mở lại thanh toán."
-                        : "Vui lòng kiểm tra lại biến động số dư tài khoản ngân hàng hoặc đính kèm lại chứng từ chính xác bên dưới."}
+                        ? "Đã quá hạn thanh toán. Nếu bạn đã trả tiền, hãy nhờ chủ nhà kiểm tra số tiền thực nhận."
+                        : "Hãy kiểm tra lại với bên nhận trước khi báo thanh toán lại để tránh trả tiền hai lần."}
                     </p>
                   </div>
                 </div>
@@ -625,7 +630,7 @@ function ScopedPaymentModal({
                 <div className="pt-3 border-t border-border/70 flex items-baseline justify-between">
                   <div>
                     <span className="text-sm sm:text-base font-bold text-foreground block">
-                      Tổng tiền cần chuyển
+                      Tổng tiền thanh toán
                     </span>
                     <span className="text-xs text-muted-foreground block mt-0.5">
                       {presentation.transferDescription}
@@ -638,7 +643,7 @@ function ScopedPaymentModal({
               </div>
 
               {/* 3 & 4. THÔNG TIN NHẬN TIỀN & MÃ VIETQR */}
-              {payee ? (
+              {payment.paymentBlocked || (payment.paymentMethod === "CASH" && !isRejected) ? null : payee ? (
                 <div className="rounded-2xl border border-border bg-card p-5 sm:p-6 shadow-xs space-y-5">
                   <div className="flex items-center justify-between pb-3 border-b border-border/70">
                     <h3 className="text-sm font-bold text-foreground uppercase tracking-wider flex items-center gap-2">
@@ -1200,7 +1205,7 @@ function ScopedPaymentModal({
             Đóng
           </button>
 
-          {!loading && payment && (canReport || isReported) && !showReportForm && (
+          {!loading && payment && !payment.paymentBlocked && (canReport || isReported) && !showReportForm && (
             <div>
               {isReported ? (
                 <div className="flex items-center gap-3">

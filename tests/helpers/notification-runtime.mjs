@@ -119,6 +119,24 @@ function service() {
   return { __esModule: true, ...exports, calls };
 }
 const nullComponent = () => null;
+export function paymentMocks() {
+  const routes = load('lib/contract-routes.ts');
+  const labels = load('lib/rental-labels.ts');
+  const status = load('lib/invoice-status.ts', { '@/lib/rental-labels': labels });
+  const invoices = load('lib/invoice-list.ts', { '@/lib/contract-routes': routes, '@/lib/invoice-status': status });
+  return {
+    '@/lib/invoice-status': status,
+    '@/lib/invoice-list': invoices,
+    '@/lib/payment-module': load('lib/payment-module.ts', { '@/lib/invoice-list': invoices, '@/lib/contract-routes': routes }),
+    '@/lib/rental-labels': labels,
+    '@/lib/rental-request-presentation': load('lib/rental-request-presentation.ts', { '@/lib/rental-labels': labels }),
+    '@/lib/split-sentences': load('lib/split-sentences.ts'),
+    '@/hooks/useNowMs': { useNowMs: Date.now },
+    '@/components/common/PolicyDialog': { PolicyNotice: ({ summary, text }) => summary ?? text ?? null },
+    '@/components/common/ActionDialog': { useActionDialog: () => ({ confirm: async () => true, dialog: null }) },
+    '@/components/payment/PaymentHandover': { __esModule: true, default: nullComponent, PaymentMethodInfo: nullComponent },
+  };
+}
 const icons = new Proxy({}, { get: () => nullComponent });
 const Link = ({ children, ...props }) => React.createElement('a', props, children);
 const html = runtime => renderToStaticMarkup(runtime.tree);

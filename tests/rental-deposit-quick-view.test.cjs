@@ -3,7 +3,7 @@ const fs=require("node:fs"),path=require("node:path"),vm=require("node:vm"),ts=r
 const React=require("react"),{renderToStaticMarkup}=require("react-dom/server");
 const read=file=>fs.readFileSync(path.join(__dirname,"..",file),"utf8");
 const {loadTs}=require("./helpers/ts-loader.cjs");
-const load=file=>loadTs(file);
+const load=file=>loadTs(file,{"@/components/payment/PaymentHandover": require("./helpers/payment-handover.cjs")});
 const {selectOnboardingPayment,canReviewReservationReceipt,reservationPaymentTitle}=load("lib/rental-deposit-quick-view.ts");
 const {ReservationReceipt,RentalReceiptNotice}=load("components/rental-request/RentalDepositQuickViewModal.tsx");
 const deposit={id:"deposit",rentalRequestId:"rental",payeeId:"owner",payerId:"tenant",type:"RESERVATION_DEPOSIT",
@@ -44,6 +44,7 @@ test("first-month transfer notice exposes the exact amount and receipt action di
 });
 test("only the actual landlord payee may review a reported incoming deposit or combined payment",()=>{
   assert.equal(canReviewReservationReceipt(deposit,"owner",true),true);
+  assert.equal(canReviewReservationReceipt({...deposit,paymentBlocked:true},"owner",true),false);
   assert.equal(canReviewReservationReceipt({...deposit,type:"INITIAL"},"owner",true),true);
   for(const actor of [null,"tenant","stranger"])assert.equal(canReviewReservationReceipt(deposit,actor,true),false);
   assert.equal(canReviewReservationReceipt(deposit,"owner",false),false);
@@ -78,6 +79,6 @@ test("the card's one primary action opens an independent quick modal, refreshes 
   assert.match(modal,/actionLock\.current=true;setBusy\(true\)/);assert.match(modal,/getPaymentProofViewUrl\(storageId\)/);
   assert.match(modal,/Promise\.allSettled/);assert.match(modal,/<ModalShell/);assert.doesNotMatch(modal,/window\.(prompt|confirm)/);
   assert.match(modal,/selectOnboardingPayment\(view\.payments,request\.id,selectedPaymentId \?\? retainedPaymentId\.current\)/);
-  assert.match(modal,/confirmReceipt\(current\.payment\.id\)/);
+  assert.match(modal,/confirmReceipt\(current\.payment\.id,current\.payment\.payerReportedAt\)/);
   assert.match(modal,/Chọn khoản thanh toán/);
 });

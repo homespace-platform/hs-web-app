@@ -112,7 +112,7 @@ test("a rejected deposit / first rent past its deadline cannot be resent: no pay
   const tenant=present({role:"TENANT",request:accepted("REJECTED"),paymentLapsed:true});
   assert.equal(tenant.phase,"rejected");assert.equal(tenant.lapsed,true);
   assert.equal(primaryCardAction("TENANT",tenant),"open");
-  assert.match(present({role:"LANDLORD",request:accepted("REJECTED"),paymentLapsed:true}).hint,/đối soát/);
+  assert.match(present({role:"LANDLORD",request:accepted("REJECTED"),paymentLapsed:true}).hint,/kiểm tra số tiền thực nhận/);
   assert.equal(primaryCardAction("TENANT",present({role:"TENANT",request:accepted("REJECTED")})),"pay");
 });
 test("card: a rejected transfer past its deadline offers no resend button",()=>{

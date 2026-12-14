@@ -2,6 +2,8 @@ import axiosClient from "@/lib/axios-client";
 import type { ApiResponse } from "@/types/api.type";
 import type {
   PaymentRequest,
+  PaymentMethod,
+  HandoverPayload,
   ReportTransferPayload,
   RejectReceiptPayload,
 } from "@/types/payment-request.type";
@@ -24,6 +26,20 @@ function normalizePaymentRequest(data: unknown): PaymentRequest {
 }
 
 export const paymentRequestService = {
+  async reportCash(id: string, payload: HandoverPayload): Promise<PaymentRequest> {
+    const response = await axiosClient.post<ApiResponse<PaymentRequest>>(
+      `/api/v1/payment-requests/${id}/report-cash`, payload
+    );
+    return normalizePaymentRequest(response.data.result);
+  },
+
+  async confirmDirect(id: string, payload: HandoverPayload & { paymentMethod: PaymentMethod }): Promise<PaymentRequest> {
+    const response = await axiosClient.post<ApiResponse<PaymentRequest>>(
+      `/api/v1/payment-requests/${id}/confirm-direct`, payload
+    );
+    return normalizePaymentRequest(response.data.result);
+  },
+
   /**
    * Lấy thông tin chi tiết của một PaymentRequest
    */
@@ -69,21 +85,26 @@ export const paymentRequestService = {
    */
   async reportTransfer(
     id: string,
-    payload: ReportTransferPayload
+    payload: ReportTransferPayload,
+    proofStorageId = payload.proofStorageId
   ): Promise<PaymentRequest> {
     const response = await axiosClient.post<ApiResponse<PaymentRequest>>(
       `/api/v1/payment-requests/${id}/report-transfer`,
       payload
     );
-    return normalizePaymentRequest(response.data.result);
+    const updated = normalizePaymentRequest(response.data.result);
+    if (proofStorageId && !updated.evidences.some(e => e.storageObjectId === proofStorageId)) {
+      throw new Error("Tệp vừa gửi chưa được ghi nhận. Hãy tải lại và kiểm tra chứng từ trước khi thao tác tiếp.");
+    }
+    return updated;
   },
 
   /**
-   * Chủ nhà xác nhận đã nhận đủ tiền vào tài khoản ngân hàng
+   * Bên nhận xác nhận đúng lần báo thanh toán đã xem
    */
-  async confirmReceipt(id: string): Promise<PaymentRequest> {
+  async confirmReceipt(id: string, expectedPayerReportedAt?: string): Promise<PaymentRequest> {
     const response = await axiosClient.post<ApiResponse<PaymentRequest>>(
-      `/api/v1/payment-requests/${id}/confirm-receipt`
+      `/api/v1/payment-requests/${id}/confirm-receipt`, undefined, { params: { expectedPayerReportedAt } }
     );
     return normalizePaymentRequest(response.data.result);
   },
@@ -93,11 +114,12 @@ export const paymentRequestService = {
    */
   async rejectReceipt(
     id: string,
-    payload: RejectReceiptPayload
+    payload: RejectReceiptPayload,
+    expectedPayerReportedAt?: string
   ): Promise<PaymentRequest> {
     const response = await axiosClient.post<ApiResponse<PaymentRequest>>(
       `/api/v1/payment-requests/${id}/reject-receipt`,
-      payload
+      payload, { params: { expectedPayerReportedAt } }
     );
     return normalizePaymentRequest(response.data.result);
   },

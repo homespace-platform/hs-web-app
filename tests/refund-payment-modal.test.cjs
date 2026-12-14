@@ -30,12 +30,13 @@ function fixture(options = {}) {
   visit(ast);
   const payment = { ...refund, ...options.payment };
   const state = { payment, loading: false, qrLoading: false, showReportForm: Boolean(options.report),
-    proofSource: "MOBILE_QR", mobileStatus: "UPLOADED", mobileSessionId: "proof-session", ...options.state };
+    proofSource: "MOBILE_QR", mobileStatus: "UPLOADED", mobileSessionId: "proof-session", mobileEvidence: { storageId: "proof-id", originalFileName: "proof.png", fileSize: 30, contentType: "image/png" }, ...options.state };
   let index = 0; const calls = [], updates = [];
   const hooks = { ...React, useState: initial => { const name = names[index++]; return [Object.hasOwn(state, name) ? state[name] : initial, () => {}]; },
     useRef: initial => ({ current: initial === false ? true : initial }), useEffect() {}, useCallback: fn => fn };
   const Modal = compile("components/rental-request/RentalPaymentModal.tsx", {
     react: hooks,
+    "@/components/payment/PaymentHandover": require("./helpers/payment-handover.cjs"),
     "@/components/common/PolicyDialog": { PolicyNotice: ({ summary, children, text }) => require("react").createElement("div", null, summary, children, text), PolicyConsent: () => null },
     "@/hooks/useAgreementChangeSync": { useNotificationChangeSync() {} },
     "@/features/auth/useAuth": { useAuth: () => ({ profile: options.actor === null ? null : { id: options.actor ?? "owner" } }) },
@@ -105,10 +106,15 @@ test("reported and confirmed refund states refer to tenant receipt instead of la
   const confirmed = fixture({ payment: { status: "CONFIRMED" } });
   assert.match(confirmed.html, /Người thuê đã xác nhận nhận đủ tiền hoàn/); assert.doesNotMatch(confirmed.html, /Chủ nhà đã xác nhận nhận đủ tiền/);
 });
+test("disputed refunds keep details available without a QR or transfer form", () => {
+  const blocked = fixture({ payment: { paymentBlocked: true, qrImageUrl: "/qr" }, report: true });
+  assert.match(blocked.html, /đang có khiếu nại/);
+  assert.doesNotMatch(blocked.html, /<form|VietQR|Sao chép toàn bộ thông tin chuyển khoản/);
+});
 test("report submits the payment amount and exact refund ID without reading the rental quote", async () => {
   const f = fixture({ report: true });
   const form = find(f.tree, node => node.type === "form"); assert.ok(form);
   await form.props.onSubmit({ preventDefault() {} });
-  assert.deepEqual(JSON.parse(JSON.stringify(f.calls)), [["refund", { expectedAmount: 1000000, evidenceUploadSessionId: "proof-session" }]]);
+  assert.deepEqual(JSON.parse(JSON.stringify(f.calls)), [["refund", { expectedAmount: 1000000, evidenceUploadSessionId: "proof-session" }, "proof-id"]]);
   assert.equal(f.updates.length, 1);
 });

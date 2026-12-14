@@ -64,7 +64,7 @@ export const EMAIL_ENABLED_CATEGORIES: readonly NotificationCategory[] = ["SYSTE
 
 export const EMAIL_SETTINGS_NOTES: Partial<Record<NotificationCategory, string>> = {
   PAYMENT: "Biên nhận thanh toán luôn được gửi qua email kèm file PDF.",
-  CONTRACT: "Khi hợp đồng thuê ký xong, email kèm PDF hợp đồng thuê và hợp đồng cọc.",
+  CONTRACT: "Ký xong hợp đồng cọc, bạn nhận PDF cọc. Khi ký xong hợp đồng thuê, bạn nhận PDF thuê kèm bản cọc nếu có.",
 };
 
 export const NOTIFICATION_CATEGORY_META: Record<
@@ -252,14 +252,15 @@ const PAYMENT_TYPE_TAGS: Record<string, string> = {
   MEMBERSHIP_EXPIRING_SOON: "Gói sắp hết hạn", MEMBERSHIP_EXPIRED: "Gói hết hạn", PAYMENT_DUE_SOON: "Sắp đến hạn",
   MEMBERSHIP_ACTIVATED: "Kích hoạt hội viên",
   MEMBERSHIP_PAYMENT_REVIEW: "Đang xử lý",
-  PAYMENT_REQUEST_CREATED: "Yêu cầu chuyển khoản",
-  PAYMENT_OBLIGATION_OVERDUE: "Khoản chuyển khoản quá hạn",
-  PAYMENT_TRANSFER_REPORTED: "Đã báo chuyển khoản",
-  PAYMENT_RECEIPT_CONFIRMED: "Đã xác nhận nhận",
+  PAYMENT_REQUEST_CREATED: "Yêu cầu thanh toán",
+  PAYMENT_OBLIGATION_OVERDUE: "Thanh toán quá hạn",
+  PAYMENT_TRANSFER_REPORTED: "Đã báo thanh toán",
+  PAYMENT_CASH_RECEIPT_NEEDED: "Cần xác nhận tiền mặt",
+  PAYMENT_RECEIPT_CONFIRMED: "Đã xác nhận thanh toán",
   PAYMENT_RECEIPT_REJECTED: "Chưa xác nhận",
   PAYMENT_REFUND_AUTO_CONFIRM_SOON: "Sắp tự xác nhận hoàn tiền",
-  PAYMENT_RECEIPT_AUTO_CONFIRM_SOON: "Sắp tự xác nhận nhận tiền",
-  PAYMENT_RECEIPT_AUTO_CONFIRMED: "Đã tự xác nhận nhận tiền",
+  PAYMENT_RECEIPT_AUTO_CONFIRM_SOON: "Sắp tự xác nhận thanh toán",
+  PAYMENT_RECEIPT_AUTO_CONFIRMED: "Đã tự xác nhận thanh toán",
 };
 
 // Invoice lifecycle notices (PAYMENT category). They open /dashboard/invoices/<contractId>?section=monthly&invoice=<id>
@@ -329,6 +330,13 @@ const TERMINATION_TYPE_TAGS: Record<string, string> = {
   TERMINATION_DECLINED: "Đã từ chối chấm dứt", TERMINATION_WITHDRAWN: "Đã rút đề nghị",
   TERMINATION_NOTICE_ISSUED: "Quyết định chấm dứt", TERMINATION_REVIEW_REQUESTED: "Cần xem xét quyết định",
   TERMINATION_REVIEW_APPROVED: "Đã đổi phương án", TERMINATION_NOTICE_CANCELLED: "Đã rút quyết định",
+  LEASE_INACTIVITY_WARNING: "Sắp tạm dừng hóa đơn",
+  LEASE_MANAGEMENT_PAUSED: "Tạm dừng hóa đơn",
+  LEASE_MANAGEMENT_REQUEST: "Đề nghị quản lý hóa đơn",
+  LEASE_MANAGEMENT_REMINDER: "Nhắc phản hồi đề nghị",
+  LEASE_MANAGEMENT_UPDATED: "Đã cập nhật quản lý hóa đơn",
+  LEASE_DECISION_READY: "Kết luận khiếu nại",
+  LEASE_DECISION_CONTINUED: "Đã tiếp tục hợp đồng sau 7 ngày",
   TERMINATION_ENDED: "Hợp đồng chấm dứt", LEASE_EXPIRED: "Hết thời hạn thuê",
 };
 
@@ -354,6 +362,7 @@ const ROUTED_PAYMENT_TYPES: ReadonlySet<string> = new Set([
   "PAYMENT_REQUEST_CREATED",
   "PAYMENT_OBLIGATION_OVERDUE",
   "PAYMENT_TRANSFER_REPORTED",
+  "PAYMENT_CASH_RECEIPT_NEEDED",
   "PAYMENT_RECEIPT_CONFIRMED",
   "PAYMENT_RECEIPT_REJECTED",
   "PAYMENT_REFUND_AUTO_CONFIRM_SOON",

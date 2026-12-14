@@ -8,7 +8,7 @@ const testReact={...React,useState(initial){return React.useState(index++===0?sn
 const source=fs.readFileSync(path.join(__dirname,"../components/rental-request/RentalOnboardingPanel.tsx"),"utf8");
 const output=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText;
 const mod={exports:{}};
-vm.runInThisContext(`(function(require,module,exports){${output}\n})`)(name=>name==="@/components/common/ActionDialog"?{useActionDialog:()=>({confirm:async()=>false,askReason:async()=>null,dialog:null})}:name.startsWith("@/lib/")?loadTs("lib/"+name.slice(6)+".ts"):["./OnboardingStepper","./OnboardingPaymentCard","./EarlierStart"].includes(name)?loadTs("components/rental-request/"+name.slice(2)+".tsx"):name==="react"?testReact:name==="@/components/common/PolicyDialog"?{ PolicyNotice: ({ summary, children, text }) => require("react").createElement("div", null, summary, children, text), PolicyConsent: () => null }:name==="./useRentalRequestSync"?{useRentalRequestSync:()=>{}}:name.startsWith("@/services/")?{rentalOnboardingService:{},default:{}}:name==="@/utils/apiError"?{getApiErrorMessage:()=>"error"}:["./RentalPaymentModal","./RentalWorkflowPanel","./DepositAgreementPanel","@/components/payment/PaymentReceiptActions","@/components/payment/DepositLedgerSummary","@/components/complaint/ComplaintPanel"].includes(name)?{default:()=>null}:require(name),mod,mod.exports);
+vm.runInThisContext(`(function(require,module,exports){${output}\n})`)(name=>name==="@/components/common/ActionDialog"?{useActionDialog:()=>({confirm:async()=>false,askReason:async()=>null,dialog:null})}:name.startsWith("@/lib/")?loadTs("lib/"+name.slice(6)+".ts"):["./OnboardingStepper","./OnboardingPaymentCard","./EarlierStart"].includes(name)?loadTs("components/rental-request/"+name.slice(2)+".tsx",{"@/components/payment/PaymentHandover": require("./helpers/payment-handover.cjs")}):name==="react"?testReact:name==="@/components/common/PolicyDialog"?{ PolicyNotice: ({ summary, children, text }) => require("react").createElement("div", null, summary, children, text), PolicyConsent: () => null }:name==="./useRentalRequestSync"?{useRentalRequestSync:()=>{}}:name.startsWith("@/services/")?{rentalOnboardingService:{},default:{}}:name==="@/utils/apiError"?{getApiErrorMessage:()=>"error"}:["./RentalPaymentModal","./RentalWorkflowPanel","./DepositAgreementPanel","@/components/payment/PaymentReceiptActions","@/components/payment/DepositLedgerSummary","@/components/complaint/ComplaintPanel"].includes(name)?{default:()=>null}:require(name),mod,mod.exports);
 function render(role,defaultCase={},stage="REQUIRES_REVIEW",extra={},props={}) {
   snapshot={stage,askerRole:role,serverNow:"2026-11-03T03:00:00Z",startsOn:"2026-11-01",endExclusive:"2027-02-01",payments:[],startChanges:[],history:[],canRequestCancellation:true,
     defaultCase:{eligibleKind:"FIRST_RENT",canComplete:false,...defaultCase},...extra};index=0;
@@ -96,6 +96,20 @@ test("exempt rentals keep first-rent payment and receipt actions visible",()=>{
   assert.match(owner,/Tiền thuê tháng đầu/);assert.match(owner,/5\.000\.000/);assert.match(owner,/Xác nhận đã nhận đủ tiền/);
   const tenant=render("TENANT",{eligibleKind:null},"AWAITING_FIRST_RENT",{depositAgreementRequired:false,payments:[{...payment,status:"AWAITING_TRANSFER"}]});
   assert.match(tenant,/Chuyển khoản \/ Gửi chứng từ/);assert.doesNotMatch(tenant,/Xác nhận đã nhận đủ tiền/);
+});
+test("late receipt offers both methods and disputed payments disable all actions",()=>{
+  const payment={id:"rent",type:"INITIAL",totalAmount:5000000,status:"REJECTED",direction:"TENANT_TO_LANDLORD",lineItems:[]};
+  const show=(role, extra)=>render(role,{eligibleKind:null},"REQUIRES_REVIEW",{payments:[{...payment,...extra}]});
+  const late=show("LANDLORD");
+  assert.match(late,/Đã nhận đủ tiền mặt/);
+  assert.match(late,/Đã nhận đủ chuyển khoản/);
+  for(const status of ["REJECTED","TRANSFER_REPORTED","AWAITING_TRANSFER"]){
+    for(const role of ["LANDLORD","TENANT"]){
+      const blocked=show(role,{status,paymentBlocked:true,canReportCash:true,canConfirmDirect:true});
+      assert.match(blocked,/đang có khiếu nại/);
+      assert.doesNotMatch(blocked,/Xác nhận đã nhận đủ tiền|Đã nhận đủ tiền mặt|Đã nhận đủ chuyển khoản|Chuyển khoản \/ Gửi chứng từ|mở lại thanh toán/i);
+    }
+  }
 });
 test("an unresolved zero-valued deposit record stays visible for reconciliation",()=>{
   const html=render("TENANT",{eligibleKind:null},"REQUIRES_REVIEW",{depositAgreementRequired:false,payments:[

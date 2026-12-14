@@ -9,6 +9,8 @@ import { complaintService as service } from "@/services/complaint.service";
 import storageService from "@/services/storage.service";
 import { getApiErrorMessage } from "@/utils/apiError";
 import { complaintActions, complaintCategories, complaintStages, type ComplaintCase, type ComplaintCategory } from "@/types/complaint.type";
+import paymentService from "@/services/payment-request.service";
+import type { PaymentRequest } from "@/types/payment-request.type";
 import ComplaintHistory from "./ComplaintHistory";
 
 const button="rounded-xl border px-3 py-2 text-xs font-semibold transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50";
@@ -29,15 +31,20 @@ export default function ComplaintPanel({rentalRequestId,initialComplaintId,atten
   const [error,setError]=useState(""),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[creating,setCreating]=useState(false);
   const [chosenAction,setChosenAction]=useState("");
   const [modalOpen,setModalOpen]=useState(false);
+  const [paymentId,setPaymentId]=useState("");
+  const [payments,setPayments]=useState<PaymentRequest[] | null>(null);
+  const [paymentError,setPaymentError]=useState(false);
   const dialog=useRef<HTMLDialogElement>(null);
   const generation=useRef(0),identity=useRef(0),mutex=useRef<number|null>(null),uploaded=useRef(new Map<File,string>()),editing=useRef(false);
   const scoped=rows.filter(c=>c.rentalRequestId===rentalRequestId&&[c.tenantId,c.landlordId].includes(profile?.id??""));
   const current=selected?scoped.find(c=>c.id===selected):scoped.find(c=>c.status!=="RESOLVED")??scoped[0];
-  const valid=reason.trim().length>=10&&reason.trim().length<=500;
+  const needsPayment=creating && category==="PAYMENT";
+  const paymentOptions=payments?.filter(p=>p.rentalRequestId===rentalRequestId && profile?.id && [p.payerId,p.payeeId].includes(profile.id));
+  const valid=(!needsPayment || !!paymentOptions?.some(p=>p.id===paymentId)) && reason.trim().length>=10&&reason.trim().length<=500;
   const actions=current?.finalClosed?[]:current?.allowedActions.filter(a=>["COMMENT","ESCALATE","CLOSE","WITHDRAW","REOPEN"].includes(a))??[];
   const actionLabel=(action:string)=>action==="ESCALATE"&&(current?.adminReviewCount??0)>0?"Yêu cầu admin xem xét lần 2":complaintActions[action];
   const activeAction=actions.includes(chosenAction)?chosenAction:actions.includes("COMMENT")?"COMMENT":actions[0];
-  const resetDraft=()=>{editing.current=false;setReason("");setFiles([]);setChosenAction("");};
+  const resetDraft=()=>{editing.current=false;setPaymentId("");setReason("");setFiles([]);setChosenAction("");};
   const refresh=useCallback((automatic=false)=>{
     const token=++generation.current;
     return service.list(rentalRequestId).then(list=>{if(token===generation.current){if(!automatic||!editing.current)setRows(list);setError("");}})
@@ -46,10 +53,17 @@ export default function ComplaintPanel({rentalRequestId,initialComplaintId,atten
   },[rentalRequestId]);
   useEffect(()=>{
     const scope=identity,requests=generation,cache=uploaded,draft=editing;draft.current=false;
-    setModalOpen(Boolean(initialComplaintId));setRows([]);setSelected(initialComplaintId??"");setReason("");setFiles([]);setBusy(false);setCreating(false);setChosenAction("");setCategory("OTHER");setUrgent(false);
+    setModalOpen(Boolean(initialComplaintId));setRows([]);setSelected(initialComplaintId??"");setReason("");setFiles([]);setBusy(false);setCreating(false);setChosenAction("");setCategory("OTHER");setUrgent(false);setPaymentId("");
     return ()=>{scope.current++;requests.current++;cache.current.clear();};
   },[rentalRequestId,profile?.id,initialComplaintId]);
   useEffect(()=>{if(!rentalRequestId||!profile?.id)return;const scope=generation;setLoading(true);void refresh();const timer=window.setInterval(()=>{if(document.visibilityState==="visible")void refresh(true);},20000);return()=>{scope.current++;window.clearInterval(timer);};},[refresh,rentalRequestId,profile?.id]);
+  useEffect(()=>{
+    if(!needsPayment || !profile?.id)return;
+    let alive=true;
+    void paymentService.getMyPaymentRequests().then(rows=>{ if(alive)setPayments(rows); })
+      .catch(()=>{ if(alive)setPaymentError(true); });
+    return ()=>{alive=false;};
+  },[needsPayment,profile?.id,rentalRequestId]);
   useEffect(()=>{const updated=(event:Event)=>{if((event as CustomEvent).detail===rentalRequestId)void refresh(true);};window.addEventListener("homespace:complaint-changed",updated);return()=>window.removeEventListener("homespace:complaint-changed",updated);},[rentalRequestId,refresh]);
   useEffect(()=>{
     const element=dialog.current;if(!modalOpen||!element)return;
@@ -66,7 +80,7 @@ export default function ComplaintPanel({rentalRequestId,initialComplaintId,atten
     try{
       const ids=creating||action==="COMMENT"?await proofs():undefined;
       if(scope!==identity.current)return;
-      if(creating){const opened=await service.open(rentalRequestId,{category,reason:note,evidenceIds:ids??[],urgent:urgent&&["SAFETY","HANDOVER"].includes(category)});if(scope===identity.current)setSelected(opened.id);}
+      if(creating){const opened=await service.open(rentalRequestId,{category,...(needsPayment ? {paymentId} : {}),reason:note,evidenceIds:ids??[],urgent:urgent&&["SAFETY","HANDOVER"].includes(category)});if(scope===identity.current)setSelected(opened.id);}
       else await service.act(reviewed!.id,action,{expectedRevision:reviewed!.revision,reason:note,evidenceIds:ids});
       if(scope!==identity.current)return;
       editing.current=false;setReason("");setFiles([]);setCreating(false);setChosenAction("");await refresh();
@@ -87,7 +101,7 @@ export default function ComplaintPanel({rentalRequestId,initialComplaintId,atten
   }
   function pick(list:FileList|null){const values=Array.from(list??[]);if(values.length>5||values.some(f=>f.size<=0||f.size>15*1024*1024||!/[.](jpe?g|png|webp|pdf)$/i.test(f.name))){toast.error("Tối đa 5 ảnh JPG/PNG/WebP hoặc PDF, 15 MB/tệp.");setFiles([]);editing.current=reason.trim().length>0;return false;}setFiles(values);editing.current=reason.trim().length>0||values.length>0;return true;}
   if(!profile?.id||!rentalRequestId)return null;
-  function openNew(){resetDraft();setCategory("OTHER");setUrgent(false);setCreating(true);setModalOpen(true);}
+  function openNew(){resetDraft();setCategory("OTHER");setUrgent(false);setPaymentId("");setCreating(true);setModalOpen(true);}
   return <section aria-label="Khiếu nại hồ sơ thuê" className="rounded-2xl border border-primary/20 bg-card p-4 text-sm sm:p-5">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div><h2 className="font-bold">Khiếu nại & hỗ trợ từ HomeSpace</h2><p className="mt-1 text-xs text-muted-foreground">Trao đổi với bên còn lại hoặc nhờ HomeSpace hỗ trợ.</p>
@@ -114,12 +128,26 @@ export default function ComplaintPanel({rentalRequestId,initialComplaintId,atten
               {current.finalClosed?<PolicyNotice tone="neutral" title="Hồ sơ đã đóng" summary="Admin đã kết luận lần 2 và đóng hồ sơ."><p>Admin đã kết luận lần 2 và đóng hồ sơ. Bạn có thể xem lại toàn bộ lịch sử.</p></PolicyNotice>:(current.adminReviewCount??0)===1&&current.status==="OPEN"&&<PolicyNotice tone="info" title="Quy trình xem xét khiếu nại" summary="Hai bên tiếp tục trao đổi; chưa giải quyết thì yêu cầu admin xem xét lần 2."><p>Hai bên tiếp tục trao đổi. Nếu đã giải quyết, chọn đóng hồ sơ; nếu chưa, yêu cầu admin xem xét lần 2. Kết luận lần 2 sẽ kết thúc hồ sơ.</p></PolicyNotice>}
               {current.respondBy&&<p className="text-xs text-muted-foreground">{current.responseDueFor===profile.id?"Bạn":current.responseDueFor==="ADMIN"?"HomeSpace":"Bên còn lại"} cần phản hồi trước {date(current.respondBy)}{current.overdue?" · Đã quá hạn":""}. Quá hạn không tự đồng ý hay xử lý tiền.</p>}
               {!!current.evidenceIds.length&&<div className="flex flex-wrap gap-2">{current.evidenceIds.map((id,i)=><button type="button" className={button} key={id} onClick={()=>void proof(id)}>Xem chứng cứ {i+1}</button>)}</div>}
+              {current.paymentId && <a className="block font-semibold text-primary underline" href={`/dashboard/payments?paymentId=${encodeURIComponent(current.paymentId)}`}>Xem khoản thanh toán liên quan</a>}
+              {(current.outcome==="LANDLORD_FAVORED" || current.outcome==="TENANT_FAVORED") && <p>Kết luận có lợi cho {current.outcome==="LANDLORD_FAVORED" ? "chủ nhà" : "người thuê"}. Xem lựa chọn xử lý trong mục Quản lý hợp đồng của hợp đồng thuê.</p>}
               {current.decision&&<div className="rounded-lg bg-primary/5 p-3"><p className="font-semibold">Kết luận HomeSpace · Lần {current.adminReviewCount??1}</p><p className="whitespace-pre-wrap break-words">{current.decision}</p></div>}
               {current.status==="RESOLVED"&&current.closingReason&&current.closingReason!==current.decision&&<p className="whitespace-pre-wrap break-words">Lý do đóng: {current.closingReason}</p>}
             </article>
             <ComplaintHistory complaint={current} expanded onProof={(id,document)=>void proof(id,document)}/>
           </>}
-          {creating&&<label className="block space-y-2 text-xs"><span className="font-medium">Vấn đề cần hỗ trợ</span><select aria-label="Nhóm khiếu nại" disabled={busy} value={category} onChange={e=>{setCategory(e.target.value as ComplaintCategory);setUrgent(false);}} className="w-full rounded-lg border bg-background p-2">{Object.entries(complaintCategories).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>}
+          {creating&&<label className="block space-y-2 text-xs"><span className="font-medium">Vấn đề cần hỗ trợ</span><select aria-label="Nhóm khiếu nại" disabled={busy} value={category} onChange={e=>{setCategory(e.target.value as ComplaintCategory);setUrgent(false);setPaymentId("");setPayments(null);setPaymentError(false);}} className="w-full rounded-lg border bg-background p-2">{Object.entries(complaintCategories).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>}
+          {needsPayment && <label className="block space-y-2 text-sm">
+            <span className="font-medium">Khoản cần khiếu nại (bắt buộc)</span>
+            <select required value={paymentId} disabled={busy || !paymentOptions?.length}
+              onChange={event=>setPaymentId(event.target.value)} className="w-full rounded-lg border bg-background p-2">
+              <option value="">{paymentError ? "Không tải được khoản thanh toán" : !paymentOptions ? "Đang tải…" :
+                paymentOptions.length ? "Chọn khoản thanh toán" : "Hồ sơ chưa có khoản thanh toán"}</option>
+              {paymentOptions?.map(p=><option key={p.id} value={p.id}>
+                {p.payerId===profile.id ? "Bạn trả" : "Bạn nhận"} · {p.totalAmount.toLocaleString("vi-VN")} đ · {date(p.createdAt)} · {p.transferReference || p.id}
+              </option>)}
+            </select>
+            {paymentError && <span role="alert">Hãy chọn lại nhóm thanh toán để thử lại.</span>}
+          </label>}
           {creating&&category==="DEPOSIT_SETTLEMENT"&&<PolicyNotice tone="warning" title="Khiếu nại quyết toán cọc" summary="Hãy phản đối phiên bản tại mục quyết toán cọc trước."><p>Hãy phản đối phiên bản tại mục quyết toán cọc trước. Hồ sơ khiếu nại chỉ dùng để trao đổi.</p></PolicyNotice>}
           {creating&&["SAFETY","HANDOVER"].includes(category)&&<label className="flex gap-2 text-xs"><input type="checkbox" disabled={busy} checked={urgent} onChange={e=>setUrgent(e.target.checked)}/>Chuyển HomeSpace ngay do sự cố an toàn / bàn giao.</label>}
           {(creating||actions.length>0)&&<div className="space-y-3 border-t pt-4">

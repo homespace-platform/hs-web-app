@@ -37,12 +37,12 @@ const STATUS_BADGES: Record<
   { label: string; className: string; icon: React.ComponentType<{ className?: string }> }
 > = {
   AWAITING_TRANSFER: {
-    label: "Chờ chuyển khoản",
+    label: "Chờ thanh toán",
     className: "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800",
     icon: Clock,
   },
   TRANSFER_REPORTED: {
-    label: "Đã báo chuyển — Chờ xác nhận",
+    label: "Đã báo thanh toán · Chờ xác nhận",
     className: "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800",
     icon: Clock,
   },
@@ -88,7 +88,7 @@ function paymentTypeLabel(p: PaymentRequest): string {
   if (p.type === "DEPOSIT_ADJUSTMENT") {
     return p.direction === "LANDLORD_TO_TENANT" ? "Hoàn chênh lệch cọc" : "Nộp bổ sung cọc";
   }
-  return TYPE_LABELS[p.type] ?? "Khoản chuyển khoản khác";
+  return TYPE_LABELS[p.type] ?? "Khoản thanh toán khác";
 }
 
 const RENTAL_REQUEST_TYPES: ReadonlySet<PaymentRequest["type"]> = new Set([
@@ -126,7 +126,7 @@ function paymentLink(p: PaymentRequest, actorId: string): { href: string; label:
 
 // Same shape the notification consumer accepts; only compared with ids of the caller's own list, never sent to an endpoint.
 const PAYMENT_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
-const NOT_FOUND_MESSAGE = "Không tìm thấy yêu cầu chuyển khoản hoặc bạn không có quyền xem yêu cầu này.";
+const NOT_FOUND_MESSAGE = "Không tìm thấy yêu cầu thanh toán hoặc bạn không có quyền xem yêu cầu này.";
 
 function PaymentsGate() {
   const searchParams = useSearchParams();
@@ -146,9 +146,9 @@ function PaymentsGate() {
     return (
       <div className="mx-auto max-w-xl py-12">
         <div className="rounded-3xl border border-border bg-card p-8 text-center space-y-4 shadow-sm">
-          <h1 className="text-lg sm:text-xl font-extrabold text-foreground">Đăng nhập để xem yêu cầu chuyển khoản</h1>
+          <h1 className="text-lg sm:text-xl font-extrabold text-foreground">Đăng nhập để xem yêu cầu thanh toán</h1>
           <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
-            Yêu cầu chuyển khoản chỉ hiển thị cho các bên liên quan.
+            Yêu cầu thanh toán chỉ hiển thị cho các bên liên quan.
           </p>
           <button
             type="button"
@@ -282,10 +282,10 @@ function PaymentsBody({ actorId, targetId, invalidTarget }: { actorId: string; t
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div className="space-y-1">
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
-            Yêu cầu chuyển khoản trực tiếp
+            Yêu cầu thanh toán trực tiếp
           </h1>
           <p className="text-xs sm:text-sm text-muted-foreground">
-            Theo dõi các khoản chuyển khoản tiền thuê, đặt cọc giữ chỗ và hoàn cọc trực tiếp giữa chủ nhà và người thuê.
+            Theo dõi tiền thuê, đặt cọc giữ chỗ và hoàn cọc trực tiếp giữa chủ nhà và người thuê.
           </p>
         </div>
         <Link
@@ -307,7 +307,7 @@ function PaymentsBody({ actorId, targetId, invalidTarget }: { actorId: string; t
       >
         <p>
           HomeSpace <strong>KHÔNG</strong> phải ví điện tử và <strong>KHÔNG</strong> giữ tiền của các bên.
-          Tất cả các khoản tiền thuê và đặt cọc được chuyển khoản <strong>trực tiếp 100%</strong> vào tài khoản ngân hàng của đối tác qua VietQR.
+          Hai bên thanh toán trực tiếp bằng chuyển khoản hoặc tiền mặt. Chỉ xác nhận khi đã thực nhận đủ tiền.
         </p>
       </PolicyNotice>
 
@@ -328,7 +328,7 @@ function PaymentsBody({ actorId, targetId, invalidTarget }: { actorId: string; t
 
       {payments === null && loadError ? (
         <div role="alert" className="flex min-h-56 flex-col items-center justify-center gap-3 text-sm text-muted-foreground">
-          <span>Không thể tải danh sách yêu cầu chuyển khoản.</span>
+          <span>Không thể tải danh sách yêu cầu thanh toán.</span>
           <button
             type="button"
             onClick={() => { setLoadError(false); void requestList(); }}
@@ -345,9 +345,9 @@ function PaymentsBody({ actorId, targetId, invalidTarget }: { actorId: string; t
       ) : payments.length === 0 ? (
         <div className="bg-card rounded-3xl border border-dashed border-border p-12 text-center text-muted-foreground">
           <CreditCard className="w-10 h-10 mx-auto text-muted-foreground/50 mb-3" />
-          <p className="text-sm font-semibold text-foreground">Chưa có giao dịch chuyển khoản nào</p>
+          <p className="text-sm font-semibold text-foreground">Chưa có giao dịch thanh toán nào</p>
           <p className="text-xs text-muted-foreground mt-1 max-w-md mx-auto">
-            Khi bạn tạo hoặc chấp thuận một yêu cầu thuê nhà, hệ thống sẽ tự động tạo yêu cầu chuyển khoản và mã VietQR tương ứng.
+            Khi bạn tạo hoặc chấp thuận một yêu cầu thuê nhà, hệ thống sẽ tự động tạo yêu cầu thanh toán tương ứng.
           </p>
         </div>
       ) : (
@@ -385,12 +385,16 @@ function PaymentsBody({ actorId, targetId, invalidTarget }: { actorId: string; t
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                   <div>
-                    <span className="text-muted-foreground block">Số tiền chuyển:</span>
+                    <span className="text-muted-foreground block">Số tiền:</span>
                     <span className="font-extrabold text-base text-primary">
                       {formatVND(p.totalAmount)}
                     </span>
                   </div>
                   <div>
+                    {p.paymentMethod === "CASH" ? <>
+                      <span className="font-semibold">Tiền mặt</span>
+                      <span className="block">{p.direction === "LANDLORD_TO_TENANT" ? "Chủ nhà → Người thuê" : "Người thuê → Chủ nhà"}</span>
+                    </> : <>
                     <span className="text-muted-foreground block">Tài khoản thụ hưởng:</span>
                     {(() => {
                       const payee = p.payeeBankAccountSnapshot || p.payeeAccount;
@@ -405,6 +409,7 @@ function PaymentsBody({ actorId, targetId, invalidTarget }: { actorId: string; t
                         </>
                       );
                     })()}
+                    </>}
                   </div>
                   <div>
                     <span className="text-muted-foreground block">Thời gian:</span>
@@ -419,21 +424,22 @@ function PaymentsBody({ actorId, targetId, invalidTarget }: { actorId: string; t
                   </div>
                 </div>
 
-                {p.type === "INITIAL_PAYMENT_REFUND" && (actorId === p.payerId || actorId === p.payeeId) && <>
+                {p.paymentBlocked && <p className="text-sm font-medium text-muted-foreground">Khoản này đang có khiếu nại. Vui lòng chờ kết quả trước khi thanh toán.</p>}
+                {(p.type === "INITIAL_PAYMENT_REFUND" || p.type === "DEPOSIT_REFUND") && (actorId === p.payerId || actorId === p.payeeId) && <>
                   <button type="button" className="text-xs font-semibold text-primary underline" onClick={() => setOpenRefund({ id: p.id, selection: targetId })}>Mở thao tác hoàn tiền</button>
                   {openRefund?.id === p.id && openRefund.selection === targetId && <SettlementPaymentPanel key={`${actorId}:${p.id}`} payment={p}
                     isLandlord={actorId === (p.direction === "LANDLORD_TO_TENANT" ? p.payerId : p.payeeId)} refresh={requestList} />}
                 </>}
                 <div className="pt-2 border-t border-border/40 flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 text-xs">
-                    <button
+                    {!p.paymentBlocked && p.paymentMethod !== "CASH" && <button
                       type="button"
                       onClick={() => copyText(p.transferReference, "nội dung chuyển khoản")}
                       className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground hover:text-foreground"
                     >
                       <Copy className="w-3 h-3" />
                       Sao chép nội dung CK
-                    </button>
+                    </button>}
                   </div>
                   {(() => {
                     const link = paymentLink(p, actorId);

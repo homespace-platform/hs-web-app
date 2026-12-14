@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { useAuth } from "@/features/auth/useAuth";
 import { useActionDialog } from "@/components/common/ActionDialog";
 import { rentalOnboardingService, type RentalOnboarding } from "@/services/rental-onboarding.service";
+import PaymentHandover, { PaymentMethodInfo } from "@/components/payment/PaymentHandover";
 import paymentService from "@/services/payment-request.service";
 import storageService from "@/services/storage.service";
 import type { PaymentRequest } from "@/types/payment-request.type";
@@ -25,14 +26,14 @@ const instant=(value?:string)=>value?new Date(value).toLocaleString("vi-VN",{tim
 export function RentalReceiptNotice({request,onOpen}:{request:RentalRequestResponse;onOpen:()=>void}) {
   const payment=request.initialPayment;
   if(request.status!=="ACCEPTED" || payment?.status!=="TRANSFER_REPORTED")return null;
-  return <section aria-label="Khoản chuyển chờ xác nhận" className={`flex flex-col gap-3 rounded-2xl border p-4 sm:flex-row sm:items-center sm:justify-between ${toneClasses.warning}`}>
+  return <section aria-label="Khoản thanh toán chờ xác nhận" className={`flex flex-col gap-3 rounded-2xl border p-4 sm:flex-row sm:items-center sm:justify-between ${toneClasses.warning}`}>
     <div className="min-w-0 space-y-1 text-sm">
-      <p className="font-semibold">{paymentSummaryTitle(payment)} · Khách đã báo chuyển, chờ bạn xác nhận</p>
+      <p className="font-semibold">{paymentSummaryTitle(payment)} · Khách đã báo thanh toán, chờ bạn xác nhận</p>
       <p className="text-xl font-bold text-foreground">{formatVND(payment.totalAmount)}</p>
-      {payment.transferReference && <p className="break-all text-xs">Nội dung chuyển khoản: {payment.transferReference}</p>}
-      {payment.payerReportedAt && <p className="text-xs">Báo chuyển: {instant(payment.payerReportedAt)} (giờ Việt Nam)</p>}
+      {payment.transferReference && <p className="break-all text-xs">Mã tham chiếu: {payment.transferReference}</p>}
+      {payment.payerReportedAt && <p className="text-xs">Báo thanh toán: {instant(payment.payerReportedAt)} (giờ Việt Nam)</p>}
       {payment.confirmationDueAt && <p className="text-xs">Hạn xác nhận: {instant(payment.confirmationDueAt)} (giờ Việt Nam)</p>}
-      <p className="text-xs">Báo chuyển chưa có nghĩa đã nhận tiền. Đối chiếu chứng từ và tài khoản trước khi xác nhận.</p>
+      <p className="text-xs">Kiểm tra số tiền thực nhận trước khi xác nhận.</p>
     </div>
     <button type="button" className={primary} onClick={onOpen}>Kiểm tra & xác nhận</button>
   </section>;
@@ -55,14 +56,15 @@ export function ReservationReceipt({payment,actorId,isLandlord,busy=false,onConf
       {payment.type==="INITIAL" && payment.lineItems?.map(line=><div key={line.id} className="flex justify-between gap-3 text-sm"><span>{line.displayName}</span><span>{formatVND(line.amount)}</span></div>)}
     </div>
     <dl className="grid gap-3 rounded-2xl border border-border bg-card p-4 text-sm shadow-sm sm:grid-cols-2">
-      <div><dt className="text-xs text-muted-foreground">Nội dung chuyển khoản</dt><dd className="mt-1 break-all font-semibold">{payment.transferReference || "—"}</dd></div>
-      <div><dt className="text-xs text-muted-foreground">Khách báo chuyển lúc</dt><dd className="mt-1">{instant(payment.payerReportedAt)}</dd></div>
-      <div><dt className="text-xs text-muted-foreground">Hạn báo chuyển</dt><dd className="mt-1">{instant(payment.dueAt)}</dd></div>
+      <div><dt className="text-xs text-muted-foreground">Mã tham chiếu</dt><dd className="mt-1 break-all font-semibold">{payment.transferReference || "—"}</dd></div>
+      <div><dt className="text-xs text-muted-foreground">Khách báo thanh toán lúc</dt><dd className="mt-1">{instant(payment.payerReportedAt)}</dd></div>
+      <div><dt className="text-xs text-muted-foreground">Hạn báo thanh toán</dt><dd className="mt-1">{instant(payment.dueAt)}</dd></div>
       <div><dt className="text-xs text-muted-foreground">{payment.status==="CONFIRMED"?"Đã xác nhận lúc":"Hạn xác nhận"}</dt><dd className="mt-1">{instant(payment.status==="CONFIRMED"?payment.confirmedAt:payment.confirmationDueAt)}</dd></div>
-      {account && <div className="sm:col-span-2"><dt className="text-xs text-muted-foreground">Tài khoản nhận tiền</dt><dd className="mt-1 break-words">{account.bankName} · {account.accountNumber} · {account.accountHolderName}</dd></div>}
+      {account && !payment.paymentBlocked && payment.paymentMethod !== "CASH" && <div className="sm:col-span-2"><dt className="text-xs text-muted-foreground">Tài khoản nhận tiền</dt><dd className="mt-1 break-words">{account.bankName} · {account.accountNumber} · {account.accountHolderName}</dd></div>}
     </dl>
     <div className="space-y-3 rounded-2xl border border-border bg-card p-4 shadow-sm">
-      <h3 className="text-sm font-bold">Chứng từ người thuê đã gửi</h3>
+      <PaymentMethodInfo payment={payment} />
+      <h3 className="text-sm font-bold">Chứng từ đã gửi</h3>
       {payment.evidences?.length ? payment.evidences.map((e,index)=><div key={e.id} className="space-y-1 text-sm">
         <button type="button" className={button} disabled={busy} onClick={()=>onProof(e.storageObjectId)}>Xem chứng từ {index+1}</button>
         {e.bankTransactionReference && <p>Mã giao dịch: {e.bankTransactionReference}</p>}
@@ -71,10 +73,10 @@ export function ReservationReceipt({payment,actorId,isLandlord,busy=false,onConf
     </div>
     {payment.rejectedReason && <p className="rounded-2xl border border-border p-3 text-sm">Lý do chưa xác nhận: {payment.rejectedReason}</p>}
     {review && <div className={`space-y-3 rounded-2xl border p-4 ${toneClasses.warning}`}>
-      <p className="text-sm">Đối chiếu chứng từ và tài khoản ngân hàng. Chỉ xác nhận khi bạn đã thực nhận đủ {formatVND(payment.totalAmount)}; báo chuyển chưa có nghĩa đã nhận tiền.</p>
+      <p className="text-sm">Chỉ xác nhận khi bạn đã thực nhận đủ {formatVND(payment.totalAmount)}.</p>
       <div className="flex flex-col gap-2 sm:flex-row">
         <button type="button" disabled={busy} className={primary} onClick={onConfirm}>Xác nhận đã nhận đủ tiền</button>
-        <button type="button" disabled={busy} className={button} onClick={onReject}>Chưa nhận đủ / Từ chối chứng từ</button>
+        <button type="button" disabled={busy} className={button} onClick={onReject}>{payment.paymentMethod === "CASH" ? "Chưa nhận đủ tiền" : "Chưa nhận đủ / Từ chối chứng từ"}</button>
       </div>
     </div>}
     {["REJECTED","EXPIRED","OVERDUE"].includes(payment.status) && <p className="text-sm text-muted-foreground">Cần xem thêm? Mở chi tiết yêu cầu để xử lý theo tiến trình nhận nhà.</p>}
@@ -126,18 +128,18 @@ export default function RentalDepositQuickViewModal({request,onClose,onUpdated,o
     let reason="";
     if(received) {
       if(!await confirm({title:"Xác nhận đã nhận đủ tiền?",confirmLabel:"Đã nhận đủ tiền",
-        description:`Bạn xác nhận đã thực nhận đủ ${formatVND(current.payment.totalAmount)} vào tài khoản ngân hàng. Báo chuyển chưa có nghĩa đã nhận tiền.`}))return;
+        description:`Bạn xác nhận đã thực nhận đủ ${formatVND(current.payment.totalAmount)}${current.payment.paymentMethod === "CASH" ? " bằng tiền mặt" : " vào tài khoản ngân hàng"}.`}))return;
     } else {
-      const answer=await askReason({title:"Chưa nhận đủ tiền / từ chối chứng từ",label:"Lý do",minLength:1,tone:"warning",confirmLabel:"Gửi lý do",
-        description:"Người thuê sẽ nhận được lý do này và gửi lại chứng từ."});
+      const answer=await askReason({title:"Chưa nhận đủ tiền",label:"Lý do",minLength:1,tone:"warning",confirmLabel:"Gửi lý do",
+        description:"Người thuê sẽ thấy lý do để kiểm tra và báo lại."});
       if(!answer)return;
       reason=answer;
     }
     actionLock.current=true;setBusy(true);sequence.current++;
     try {
-      const payment=received?await paymentService.confirmReceipt(current.payment.id):await paymentService.rejectReceipt(current.payment.id,{reason});
+      const payment=received?await paymentService.confirmReceipt(current.payment.id,current.payment.payerReportedAt):await paymentService.rejectReceipt(current.payment.id,{reason},current.payment.payerReportedAt);
       if(alive.current)setData({...current,payment});
-      toast.success(received?"Đã xác nhận nhận đủ tiền.":"Đã ghi nhận từ chối chứng từ.");
+      toast.success(received?"Đã xác nhận nhận đủ tiền.":"Đã gửi lý do chưa xác nhận.");
       const updates=await Promise.allSettled([load(false),Promise.resolve().then(onUpdated)]);
       if(alive.current && updates.some(result=>result.status==="rejected"))setError("Thao tác đã được ghi nhận nhưng chưa làm mới được dữ liệu. Vui lòng bấm Làm mới.");
     } catch(e) {
@@ -166,6 +168,8 @@ export default function RentalDepositQuickViewModal({request,onClose,onUpdated,o
           <div className="flex flex-wrap gap-2" role="group" aria-label="Chọn khoản thanh toán">{current.view.payments.filter(p=>selectOnboardingPayment([p],request.id,p.id)).map(p=><button key={p.id} type="button" disabled={busy} aria-pressed={p.id===current.payment.id} className={`${button} ${p.id===current.payment.id?"border-primary bg-primary/5 text-primary":""}`} onClick={()=>void selectPayment(p.id)}>
             {reservationPaymentTitle(p)} · {reservationPaymentStatus(p)}
           </button>)}</div>
+          <PaymentHandover payment={current.payment} payer={false} busy={busy || !!error}
+            onUpdated={payment => { setData({ ...current, payment }); void onUpdated(); }} />
           <ReservationReceipt payment={current.payment} actorId={userId} isLandlord={current.view.askerRole==="LANDLORD"} busy={busy || !!error}
             onConfirm={()=>void decide(true)} onReject={()=>void decide(false)} onProof={id=>void proof(id)}/>
         </>}

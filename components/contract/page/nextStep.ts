@@ -45,6 +45,7 @@ function closureStep({ role, contract, lifecycle }: StepInput): NextStep | null 
       : { title: "Hợp đồng đã hết thời hạn thuê", hint: "Hai bên hoàn tất hóa đơn cuối và bàn giao để quyết toán cọc.", mine: false, tone: "neutral", link };
   }
   const payment = lifecycle.refundPayment || lifecycle.balancePayment;
+  if (payment?.paymentBlocked) return { title: "Khoản quyết toán đang có khiếu nại", hint: "Chờ kết quả xử lý trước khi thanh toán hoặc xác nhận.", mine: false, tone: "neutral", link };
   const reported = payment?.status === "TRANSFER_REPORTED";
   switch (closure.status) {
     case "WAITING_HANDOVER":
@@ -59,7 +60,7 @@ function closureStep({ role, contract, lifecycle }: StepInput): NextStep | null 
     case "REFUND_PENDING":
       return reported
         ? turn(!landlord, { title: "Xác nhận đã nhận tiền hoàn cọc", link, cta: "Xác nhận" }, "Chờ người thuê xác nhận đã nhận tiền hoàn")
-        : turn(landlord, { title: "Chuyển khoản hoàn cọc cho người thuê", link, cta: "Mở hồ sơ hoàn cọc" }, "Chờ chủ nhà chuyển khoản hoàn cọc");
+        : turn(landlord, { title: "Hoàn cọc cho người thuê", link, cta: "Mở hồ sơ hoàn cọc" }, "Chờ chủ nhà hoàn cọc");
     case "BALANCE_PENDING":
       return reported
         ? turn(landlord, { title: "Xác nhận đã nhận khoản còn thiếu", link, cta: "Xác nhận" }, "Chờ chủ nhà xác nhận khoản còn thiếu")
@@ -83,7 +84,7 @@ function invoiceStep({ role, lifecycle }: StepInput): NextStep | null {
   const unpaid = bills.filter((b) => b.status === "UNPAID" && open(b));
   const drafts = bills.filter((b) => b.status === "DRAFT");
   if (landlord) {
-    if (reported.length) return { title: `Xác nhận đã nhận tiền hóa đơn ${label(reported)}`, hint: "Chỉ xác nhận khi tiền đã vào tài khoản.", mine: true, tone: "info", link: linkTo(reported), cta: "Mở hóa đơn" };
+    if (reported.length) return { title: `Xác nhận đã nhận tiền hóa đơn ${label(reported)}`, hint: "Chỉ xác nhận khi bạn đã nhận đủ tiền.", mine: true, tone: "info", link: linkTo(reported), cta: "Mở hóa đơn" };
     // The server opens the landlord's overdue options a few days after the due date and says so with canResolveOverdue=false until then; an older backend omits the field, so keep showing the action.
     const resolvable = overdue.filter((b) => b.canResolveOverdue !== false);
     if (resolvable.length) return { title: `Hóa đơn ${label(resolvable)} đã quá hạn`, hint: "Chọn hướng xử lý: nhắc thanh toán, dời hạn hoặc các phương án khác.", mine: true, tone: "danger", link: linkTo(resolvable), cta: "Xử lý hóa đơn" };

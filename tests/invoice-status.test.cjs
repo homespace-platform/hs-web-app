@@ -32,7 +32,7 @@ test("first rent has its own label without deposit or expense month zero; cancel
 test("submitted proof takes priority over unpaid/overdue badge without marking invoice paid", () => {
   for (const status of ["UNPAID", "OVERDUE"]) {
     const invoice = state(status);
-    assert.equal(presentation(invoice, "TRANSFER_REPORTED").label, "Đã báo chuyển · chờ xác nhận");
+    assert.equal(presentation(invoice, "TRANSFER_REPORTED").label, "Đã báo thanh toán · chờ xác nhận");
     assert.match(presentation(invoice, "TRANSFER_REPORTED").className, /blue/);
     assert.equal(invoice.status, status);
   }
@@ -61,6 +61,7 @@ const testReact = { ...React, useState(initial) {
   return React.useState(index < initialStates.length ? initialStates[index] : initial);
 } };
 const Detail = load(detailSource, name => name === "@/components/common/PolicyDialog" ? { PolicyNotice: ({ summary, children, text }) => require("react").createElement("div", null, summary, children, text), PolicyConsent: () => null }
+  : name === "@/components/payment/PaymentHandover" ? require("./helpers/payment-handover.cjs")
   : name === "react" ? testReact
   : name === "@/components/common/ActionDialog" ? { useActionDialog: () => ({ confirm: async () => true, askReason: async () => "lý do", dialog: null }) }
   : ["@/components/payment/PaymentReceiptActions"].includes(name) ? { default: () => null }
@@ -82,7 +83,7 @@ test("both parties see pending badge on actual detail component, owner retains c
     initialStates = [[invoice], [payment], false]; stateIndex = 0;
     const html = renderToStaticMarkup(React.createElement(Detail, { contractId: "contract", contractActive: true,
       isLandlord, isTenant: !isLandlord, electricityRequired: false, waterRequired: false, unsupportedWaterRate: false }));
-    assert.match(html, /Đã báo chuyển · chờ xác nhận/);
+    assert.match(html, /Đã báo thanh toán · chờ xác nhận/);
     assert.doesNotMatch(html, />Chưa thanh toán</);
     if (isLandlord) assert.match(html, /Xác nhận đã nhận tiền/);
     else assert.doesNotMatch(html, />Xác nhận đã nhận tiền</);

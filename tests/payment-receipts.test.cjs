@@ -53,18 +53,38 @@ test("receipt service reconstructs the original PDF from authenticated JSON with
     payload=invalid;await assert.rejects(s.pdf("r"),/Không nhận được nội dung hóa đơn PDF/);
   }
 });
-const panelImports=(hooks=React)=>name=>name==="react"?hooks:name==="@/components/common/PolicyDialog"?{ PolicyNotice: ({ summary, children, text }) => React.createElement("div", null, summary, children, text), PolicyConsent: () => null }:name==="@/services/payment-receipt.service"?{paymentReceiptService:{}}:name==="@/components/payment/PaymentReceiptActions"?{default:()=>React.createElement("i",null,"actions")}:name==="@/utils/apiError"?{getApiErrorMessage:()=>"error"}:require(name);
-test("the payment-history panel explains the confirmation boundary",()=>{
-  const Component=load("components/dashboard/invoices/PaymentReceiptsPanel.tsx",panelImports()).default;
-  const html=renderToStaticMarkup(React.createElement(Component,{role:"tenant"}));assert.match(html,/Mỗi khoản tiền đã được bên nhận xác nhận/);assert.match(html,/Lịch sử thanh toán/);
+function panelHtml(row, selected = false) {
+  const state = [row ? [row] : [], 1, row ? 1 : 0, null, false, "", null, selected ? row.id : null];
+  const mocks = {
+    react: { ...React, useState: () => [state.shift(), () => {}], useEffect() {}, useCallback: f => f },
+    "@/components/common/PolicyDialog": { PolicyNotice: ({summary, children}) => React.createElement("div", null, summary, children) },
+    "@/components/common/Pagination": {default: () => null},
+    "@/lib/pagination": load("lib/pagination.ts", require),
+    "./ReceiptRow": load("components/dashboard/invoices/ReceiptRow.tsx", require),
+    "@/services/payment-receipt.service": { paymentReceiptService: {} },
+    "@/components/payment/PaymentReceiptActions": { default: () => null },
+    "@/utils/apiError": { getApiErrorMessage: () => "error" },
+    "@radix-ui/react-dialog": { ...require("@radix-ui/react-dialog"), Portal: ({children}) => children },
+  };
+  const Component = load("components/dashboard/invoices/PaymentReceiptsPanel.tsx", name => mocks[name] ?? require(name)).default;
+  return renderToStaticMarkup(React.createElement(Component,{role:"landlord", page:1, refreshKey:0}));
+}
+test("the payment-history panel explains the confirmation boundary", () => {
+  const html = panelHtml();
+  assert.match(html, /Phiếu chỉ được tạo khi khoản thanh toán được xác nhận/);
+  assert.match(html, /Tiền mặt không có bằng chứng cần bên nhận xác nhận/);
 });
-test("rows are compact buttons; the full receipt stays in the details dialog",()=>{
+test("rows are compact buttons and the details show the recorded method", () => {
   const row={id:"r1",paymentId:"p1",receiptNumber:"HS-TT-1",title:"Tiền thuê tháng 11",kind:"PAYMENT",totalAmount:5000000,currency:"VND",issuedAt:"2026-11-02T03:00:00Z",payerName:"Tenant A",payeeName:"Landlord B",contractNumber:"HD-1",propertyAddress:"1 Phố X",periodLabel:"11/2026",transferReference:"HS123",pdfStatus:"READY"};
-  {
-    let n=0;const hooks={...React,useState(initial){const i=n++;return[i===0?[row]:i===1||i===2?1:i===3?false:i===5?"r1":initial,()=>{}];},useEffect(){},useCallback:f=>f};
-    const Component=load("components/dashboard/invoices/PaymentReceiptsPanel.tsx",panelImports(hooks)).default;
-    const html=renderToStaticMarkup(React.createElement(Component,{role:"landlord"}));
-    assert.match(html,/Tiền thuê tháng 11/);assert.match(html,/HD-1 · 2\/11\/2026 · Tenant A → Landlord B/);assert.match(html,/Đã xác nhận/);
-    assert.doesNotMatch(html,/Nội dung CK|HS-TT-1|HS123/);
-  }
+  const html = panelHtml(row);
+  assert.match(html,/Tiền thuê tháng 11/);
+  assert.match(html,/HD-1 · 2\/11\/2026 · Tenant A → Landlord B/);
+  assert.match(html,/Đã xác nhận/);
+  assert.doesNotMatch(html,/Nội dung CK|HS-TT-1|HS123/);
+  const transfer = panelHtml(row, true);
+  assert.match(transfer, /Chuyển khoản/);
+  assert.match(transfer, /HS123/);
+  const cash = panelHtml({...row, paymentMethod:"CASH"}, true);
+  assert.match(cash, /Tiền mặt/);
+  assert.doesNotMatch(cash, /Chuyển khoản|HS123/);
 });

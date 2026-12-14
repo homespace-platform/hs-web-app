@@ -5,11 +5,11 @@ function compile(file,dependencies={}){const loaded={exports:{}};vm.runInNewCont
 const labels=compile("types/complaint.type.ts"),History=compile("components/complaint/ComplaintHistory.tsx",{"@/types/complaint.type":labels,"@/components/common/PolicyDialog":{ PolicyNotice: ({ summary, children, text }) => require("react").createElement("div", null, summary, children, text), PolicyConsent: () => null }}).default;
 const example=()=>({id:"case",rentalRequestId:"rental",contractId:"contract",tenantId:"tenant",landlordId:"owner",category:"REPAIR",reason:"Khóa cửa bị hỏng trước khi nhận nhà",openedBy:"tenant",openedAt:"2026-11-03T03:00:00Z",status:"OPEN",stage:"WAITING_RESPONSE",revision:7,respondBy:"2026-11-05T03:00:00Z",responseDueFor:"owner",overdue:false,adminReviewCount:0,adminReviewLimit:2,finalClosed:false,allowedActions:["COMMENT","ESCALATE","CLOSE"],events:[],evidenceIds:[]});
 function panel(options={}){pollCallbacks=[];
-  const c={...example(),...options.case},states=[options.rows??[c],options.selected??"",options.reason??"Đã đọc và phản hồi đầy đủ hồ sơ",options.category??"OTHER",options.urgent??false,options.files??[],"",false,false,options.creating??false,options.action??"",options.modalOpen??true],updates=states.map(()=>[]);
+  const c={...example(),...options.case},states=[options.rows??[c],options.selected??"",options.reason??"Đã đọc và phản hồi đầy đủ hồ sơ",options.category??"OTHER",options.urgent??false,options.files??[],"",false,false,options.creating??false,options.action??"",options.modalOpen??true,options.paymentId??"",options.payments??null,false],updates=states.map(()=>[]);
   let index=0,refIndex=0,parentUpdates=0;const refs=[],effects=[],calls=[],errors=[];
   const hooks={...React,useId:()=>"test-complaint-actions",useState(initial){const i=index++;return [i<states.length?states[i]:initial,v=>updates[i].push(v)];},useRef(initial){return refs[refIndex++]??(refs[refIndex-1]={current:initial});},useCallback:fn=>fn,useEffect(fn){effects.push(fn);}};
   const api={list:async()=>{calls.push({kind:"list"});return options.nextRows??options.rows??[c];},open:async(...args)=>{calls.push({kind:"open",args});return c;},act:async(...args)=>{calls.push({kind:"act",args});if(options.error)throw options.error;return typeof options.pending==="function"?options.pending():options.pending??c;}};
-  const C=compile("components/complaint/ComplaintPanel.tsx",{react:hooks,"@/components/common/PolicyDialog":{ PolicyNotice: ({ summary, children, text }) => require("react").createElement("div", null, summary, children, text), PolicyConsent: () => null },"@/features/auth/useAuth":{useAuth:()=>({profile:options.actor===null?null:{id:options.actor??"tenant"}})},"@/services/complaint.service":{complaintService:api},"@/services/storage.service":{default:{uploadComplaintEvidence:async(...args)=>{calls.push({kind:"upload",args});return "file";}}},"@/types/complaint.type":labels,"./ComplaintHistory":{default:History},"@/hooks/usePermission": { useFeatureGate: () => ({ allowed: true, title: undefined, guard: () => true }), usePermission: () => true }, "@/lib/permissions": { PERMISSIONS: new Proxy({}, { get: (_, key) => key }) }, "@/utils/apiError":{getApiErrorMessage:e=>e.message},sonner:{toast:{success(){},error:e=>errors.push(e)}}}).default;
+  const C=compile("components/complaint/ComplaintPanel.tsx",{react:hooks,"@/components/common/PolicyDialog":{ PolicyNotice: ({ summary, children, text }) => require("react").createElement("div", null, summary, children, text), PolicyConsent: () => null },"@/features/auth/useAuth":{useAuth:()=>({profile:options.actor===null?null:{id:options.actor??"tenant"}})},"@/services/complaint.service":{complaintService:api},"@/services/payment-request.service":{default:{getMyPaymentRequests:async()=>[]}},"@/services/storage.service":{default:{uploadComplaintEvidence:async(...args)=>{calls.push({kind:"upload",args});return "file";}}},"@/types/complaint.type":labels,"./ComplaintHistory":{default:History},"@/hooks/usePermission": { useFeatureGate: () => ({ allowed: true, title: undefined, guard: () => true }), usePermission: () => true }, "@/lib/permissions": { PERMISSIONS: new Proxy({}, { get: (_, key) => key }) }, "@/utils/apiError":{getApiErrorMessage:e=>e.message},sonner:{toast:{success(){},error:e=>errors.push(e)}}}).default;
   const tree=C({rentalRequestId:options.rental??"rental",initialComplaintId:options.initialComplaintId,onUpdated:async()=>{parentUpdates++;if(options.parentError)throw options.parentError;}});
   return {tree,html:renderToStaticMarkup(tree),calls,errors,updates,effects,get parentUpdates(){return parentUpdates;},get poll(){return pollCallbacks.at(-1);}};
 }
@@ -17,6 +17,16 @@ function text(n){if(n==null||typeof n==="boolean")return "";if(Array.isArray(n))
 function find(n,p){if(!n||typeof n!=="object")return;if(Array.isArray(n)){for(const v of n){const f=find(v,p);if(f)return f;}return;}return p(n)?n:find(n.props?.children,p);}
 function button(f,label){const n=find(f.tree,n=>n.type==="button"&&text(n)===label);assert.ok(n,"missing button: "+label);return n;}
 const tick=()=>new Promise(setImmediate);
+test("payment complaints require a selected payment for this rental and party",async()=>{
+  const payment={id:"pay",rentalRequestId:"rental",payerId:"owner",payeeId:"tenant",totalAmount:5000000,createdAt:"2026-11-02T03:00:00Z"};
+  const create=payments=>panel({creating:true,category:"PAYMENT",paymentId:"pay",payments});
+  for(const payments of [[],[{...payment,rentalRequestId:"other"}],[{...payment,payeeId:"other"}]]){
+    assert.ok(button(create(payments),"Gửi khiếu nại").props.disabled);
+  }
+  const f=create([payment]);
+  button(f,"Gửi khiếu nại").props.onClick();await tick();
+  assert.equal(f.calls.find(c=>c.kind==="open").args[1].paymentId,"pay");
+});
 test("party sees only server-authorized actions and deadline never implies automatic settlement",()=>{
   const f=panel();assert.ok(button(f,"Gửi trao đổi"));assert.ok(button(f,"Chuyển HomeSpace"));
   assert.match(f.html,/Quá hạn không tự đồng ý hay xử lý tiền/);

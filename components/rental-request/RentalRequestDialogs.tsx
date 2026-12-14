@@ -35,7 +35,7 @@ export function AcceptSummary({ request, holdLabel }: { request: RentalRequestRe
           <li>Bài đăng chuyển sang <strong>Đang giữ chỗ</strong>. Người thuê cần báo chuyển trước hạn trên yêu cầu thanh toán.</li>
           <li>Các yêu cầu còn chờ duyệt của cùng tin đăng sẽ tự động bị từ chối với lý do chủ nhà đã chọn yêu cầu khác.</li>
           <li>{noDeposit ? "Không yêu cầu đặt cọc: bỏ qua hợp đồng cọc. Tiền thuê tháng đầu và ký hợp đồng thuê mở vào ngày bắt đầu thuê." : "Nếu ngày vào ở còn ở phía trước, chỉ thu cọc trước và ký riêng hợp đồng cọc sau khi xác nhận nhận tiền. Tiền tháng đầu và ký hợp đồng thuê mở vào ngày bắt đầu thuê."}</li>
-          <li>Chưa báo chuyển khi hết hạn thì giải phóng giữ chỗ nếu tin còn hạn đăng. Đã báo chuyển, có tranh chấp hoặc đã nhận cọc thì không tự giải phóng phòng. Các yêu cầu đã bị từ chối không tự khôi phục khi hết hạn giữ chỗ.</li>
+          <li>Chưa báo thanh toán khi hết hạn thì giải phóng giữ chỗ nếu tin còn hạn đăng. Đã báo thanh toán, có tranh chấp hoặc đã nhận cọc thì không tự giải phóng phòng. Các yêu cầu đã bị từ chối không tự khôi phục khi hết hạn giữ chỗ.</li>
         </ul>
       </PolicyNotice>
     </div>

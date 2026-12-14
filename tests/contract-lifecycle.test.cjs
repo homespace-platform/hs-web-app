@@ -23,6 +23,7 @@ function load(source, lifecycle, namespace = false) {
     : name === "react" ? (lifecycle ? mockReact : React)
     : name === "next/link" ? { default: ({ children, ...props }) => React.createElement("a", props, children) }
     : name === "next/image" ? { default: ({ unoptimized, ...props }) => React.createElement("img", props) }
+    : name === "@/components/payment/PaymentHandover" ? require("./helpers/payment-handover.cjs")
     : name === "./SettlementPaymentPanel" ? { default: () => null }
     : ["@/components/payment/PaymentReceiptActions"].includes(name) ? { default: () => null }
     : ["@/components/complaint/ComplaintPanel","@/components/rental-request/RentalWorkflowPanel"].includes(name) ? { default: () => React.createElement("div", null, "CONTRACT_ONLY_WORKFLOW") }
@@ -185,7 +186,7 @@ test("unpaid final bills show payment step and hide deposit proposal; only owner
   const billing = { allPaid: false, canIssueSupplement: true, bills: [{ id: "final", periodIndex: 2, status: "UNPAID", totalAmount: 255000, paymentStatus: "TRANSFER_REPORTED" }] };
   const html = renderLifecycle({ closure, billing }, true);
   assert.match(html, /Bước 1 · Hoàn tất hóa đơn kỳ cuối/);
-  assert.match(html, /Đã thanh toán · Chờ chủ nhà xác nhận/);
+  assert.match(html, /Đã báo thanh toán · Chờ chủ nhà xác nhận/);
   assert.match(html, /Bước quyết toán\/hoàn cọc đang khóa/);
   assert.doesNotMatch(html, /Gửi đề xuất quyết toán/);
   assert.match(html, /Phát hành hóa đơn bổ sung kỳ cuối/);

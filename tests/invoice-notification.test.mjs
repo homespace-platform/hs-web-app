@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
-import { popupMocks, load, hookRuntime, clock, events, service, deferred, plain, nullComponent, icons, Link, html } from './helpers/notification-runtime.mjs';
+import { paymentMocks, popupMocks, load, hookRuntime, clock, events, service, deferred, plain, nullComponent, icons, Link, html } from './helpers/notification-runtime.mjs';
 
 const TYPES = ['INVOICE_DRAFT_READY', 'INVOICE_ISSUED', 'INVOICE_OVERDUE', 'INVOICE_AMOUNT_UPDATED', 'INVOICE_EXTENSION_REQUESTED',
   'INVOICE_EXTENSION_APPROVED', 'INVOICE_EXTENSION_REJECTED', 'INVOICE_EXTENSION_EXPIRED', 'INVOICE_OVERDUE_ACTION_RECORDED',
@@ -26,7 +26,7 @@ test('all 13 invoice tags are distinct; legacy, prototype and foreign-category n
   assert.equal(api.getNotificationTag({ category: 'PAYMENT', type: '__proto__' }), 'Thanh toán');
   assert.equal(api.getNotificationTag({ category: 'PAYMENT', type: 'INVOICE_UNKNOWN' }), 'Thanh toán');
   assert.equal(api.getNotificationTag({ category: 'APPOINTMENT', type: 'INVOICE_ISSUED' }), 'Lịch hẹn');
-  assert.equal(api.getNotificationTag({ category: 'PAYMENT', type: 'PAYMENT_REQUEST_CREATED' }), 'Yêu cầu chuyển khoản');
+  assert.equal(api.getNotificationTag({ category: 'PAYMENT', type: 'PAYMENT_REQUEST_CREATED' }), 'Yêu cầu thanh toán');
 });
 
 test('notifyInvoiceChanged emits the typed signal and never an unread-count/refresh event', () => {
@@ -122,14 +122,14 @@ function section(initial = {}) {
     async prepare(id, data) { prepared.push([id, data]); }, async issue() {} };
   const paymentApi = { async getContractPayments() { paymentCalls.push(1); return state.payments; },
     async getPaymentRequest() { return { totalAmount: 1000 }; }, async reportTransfer(id, data) { reports.push([id, data]); },
-    async confirmReceipt() {}, async rejectReceipt() {} };
-  const invoiceList = load('lib/invoice-list.ts', { '@/lib/contract-routes': load('lib/contract-routes.ts'), '@/lib/invoice-status': load('lib/invoice-status.ts') });
+    async confirmReceipt() {}, async rejectReceipt(id, data) { state.rejection = { id, ...data }; } };
   const mocks = { react: runtime.hooks, 'next/image': nullComponent, sonner: { toast: { success() {}, error() {} } }, 'lucide-react': icons,
     '@/components/ui/vnd-money-input': Money, '@/services/monthly-invoice.service': { monthlyInvoiceService: invoiceApi },
     '@/services/notification.service': notifications, '@/services/payment-request.service': { __esModule: true, default: paymentApi },
     '@/services/storage.service': { __esModule: true, default: { async uploadPaymentProof(file) { uploads.push(file); return 'stored'; } } },
-    '@/utils/apiError': { getApiErrorMessage: () => 'Lỗi tải' }, '@/lib/invoice-status': load('lib/invoice-status.ts'), '@/lib/invoice-list': invoiceList,
-    '@/lib/payment-module': load('lib/payment-module.ts', { '@/lib/invoice-list': invoiceList, '@/lib/contract-routes': load('lib/contract-routes.ts') }),
+    '@/utils/apiError': { getApiErrorMessage: () => 'Lỗi tải' },
+    ...paymentMocks(),
+    '@/components/common/ActionDialog': load('components/common/ActionDialog.tsx', { react: runtime.hooks, 'lucide-react': icons }),
     './OverdueActionsPanel': OverduePanel, './PaymentExtensionPanel': ExtensionPanel, './MeterReading': { MeterReadingInput: MeterInput, MeterReadingSummary: nullComponent },
     './InvoiceLineCalculation': nullComponent, '@/components/payment/PaymentReceiptActions': Panel,
     '@/components/complaint/ComplaintPanel': Panel };
@@ -268,10 +268,16 @@ test('same-status extension/overdue updates render the current backend through t
 test('landlord rejection reason survives a silent refresh', async () => {
   const f = section(); f.state.payments = [{ id: 'pay', invoiceId: 'open', status: 'TRANSFER_REPORTED', totalAmount: 1000, evidences: [] }];
   f.mount({ requestedInvoiceId: 'open' }); await f.resolve(0, [bill('open', 'UNPAID')]);
-  const reason = () => f.nodes().find(n => n.type === 'input' && n.props.placeholder === 'Lý do từ chối');
-  reason().props.onChange({ target: { value: 'Sai nội dung' } }); await f.runtime.settle();
+  const reason = () => f.nodes().find(n => n.props.pending?.kind === 'reason');
+  f.button('Chưa nhận đủ tiền').props.onClick(); await f.runtime.settle();
+  const dialog = reason();
+  assert.equal(dialog.props.pending.opts.label, 'Lý do');
   f.notifications.notifyInvoiceChanged(); await f.timers.advance(250); await f.resolve(1, [bill('open', 'UNPAID', { totalAmount: 1200 })]);
-  assert.equal(reason().props.value, 'Sai nội dung'); f.runtime.unmount();
+  assert.equal(reason().key, dialog.key);
+  assert.equal(reason().props.pending, dialog.props.pending);
+  reason().props.onDone('Sai nội dung'); await f.runtime.settle();
+  assert.deepEqual(f.state.rejection, { id: 'pay', reason: 'Sai nội dung' });
+  f.runtime.unmount();
 });
 
 // ---------------------------------------------------------------- MonthlyInvoicesSection: realtime

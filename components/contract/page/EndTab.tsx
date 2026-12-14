@@ -23,7 +23,7 @@ function CancelRules({ preActive }: { preActive: boolean }) {
         <li><strong>Hợp đồng cọc đã ký đủ nhưng hợp đồng thuê chưa ký đủ:</strong> vẫn được hủy, nhưng tiền cọc bị mất (chủ nhà giữ). Tiền thuê tháng đầu được hoàn lại.</li>
         <li><strong>Các trường hợp còn lại</strong> (chưa ký hợp đồng cọc): hoàn lại toàn bộ số tiền đã chuyển.</li>
       </ul>
-      <p className="text-muted-foreground">Tiền hoàn được chuyển khoản; người nhận xác nhận đã nhận (sau một khoảng thời gian không phản hồi, hệ thống sẽ tự xác nhận).</p>
+      <p className="text-muted-foreground">Hai bên hoàn tiền trực tiếp bằng chuyển khoản hoặc tiền mặt. Người nhận có thể xác nhận ngay. Hệ thống chỉ tự xác nhận khi khoản hoàn đủ điều kiện.</p>
     </PolicyNotice>
   ) : (
     <PolicyNotice tone="info" title="Kết thúc hợp đồng đang có hiệu lực" actionLabel="Xem quy tắc"

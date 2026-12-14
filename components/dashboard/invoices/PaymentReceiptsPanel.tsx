@@ -133,8 +133,9 @@ export default function PaymentReceiptsPanel({
         <div className="rounded-2xl border border-dashed bg-card p-8 text-center">
           <FileCheck2 className="mx-auto size-9 text-muted-foreground" />
           <p className="mt-3 font-semibold">Chưa có chứng từ thanh toán</p>
-          <PolicyNotice tone="neutral" title="Chưa có chứng từ thanh toán" summary="Phiếu được tạo sau khi bên nhận xác nhận đã nhận đủ tiền."><p>Phiếu được tạo sau khi bên nhận xác nhận đã nhận đủ tiền. Báo chuyển
-            khoản chưa tạo phiếu.</p></PolicyNotice>
+          <PolicyNotice tone="neutral" title="Chưa có chứng từ thanh toán" summary="Phiếu chỉ được tạo khi khoản thanh toán được xác nhận.">
+            <p>Báo đã giao tiền mặt hoặc chuyển khoản chưa tạo phiếu. Tiền mặt không có bằng chứng cần bên nhận xác nhận.</p>
+          </PolicyNotice>
         </div>
       ) : (
         <ul className="divide-y overflow-hidden rounded-2xl border bg-card shadow-sm">
@@ -191,7 +192,7 @@ export default function PaymentReceiptsPanel({
                   )}
                   {selected.periodLabel && <p className="text-muted-foreground">Kỳ: {selected.periodLabel}</p>}
                   <p className="break-all text-muted-foreground">
-                    Nội dung CK: <strong className="font-mono text-foreground">{selected.transferReference}</strong>
+                    {selected.paymentMethod === "CASH" ? "Tiền mặt" : <>Chuyển khoản · <strong className="font-mono text-foreground">{selected.transferReference}</strong></>}
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-3 border-t bg-muted/20 px-5 py-3">

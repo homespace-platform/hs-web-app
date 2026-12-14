@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
-import { popupMocks, load, hookRuntime, clock, events, service, deferred, plain, nullComponent, icons, Link, html } from './helpers/notification-runtime.mjs';
+import { paymentMocks, popupMocks, load, hookRuntime, clock, events, service, deferred, plain, nullComponent, icons, Link, html } from './helpers/notification-runtime.mjs';
 
 const ROOT = 'root-1';
 const TYPES = ['LEASE_RETURN_CONFIRMED', 'LEASE_RETURN_COMPLETED', 'SETTLEMENT_RESPONSE_NEEDED', 'SETTLEMENT_DISPUTED',
@@ -16,7 +16,7 @@ const payment = (over = {}) => ({ id: 'refund-1', contractId: ROOT, rentalReques
 
 function environment() {
   const runtime = hookRuntime(), timers = clock(), notifications = service(), document = events({ title: 'HomeSpace', visibilityState: 'visible' });
-  const window = events({ ...timers.globals, confirm: () => true, location: { pathname: '/dashboard/payments', search: '' } });
+  const window = events({ ...timers.globals, confirm: () => true, location: { origin: 'https://proof.test', pathname: '/dashboard/payments', search: '' } });
   const globals = { ...timers.globals, document, window };
   const hooks = load('hooks/useAgreementChangeSync.ts', { react: runtime.hooks, '@/services/notification.service': notifications }, globals);
   return { runtime, timers, notifications, document, window, globals, hooks,
@@ -105,6 +105,7 @@ const Money = () => null;
 function lifecycle(isLandlord = false) {
   const f = environment(), reads = [], parents = [], accepts = [], disputes = [], uploads = [];
   const Component = load('components/contract/detail/ContractLifecyclePanel.tsx', {
+    ...paymentMocks(),
     react: f.runtime.hooks, 'next/link': Link, 'lucide-react': icons, sonner: { toast: { success() {}, error() {} } },
     '@/components/ui/vnd-money-input': Money, '@/hooks/useAgreementChangeSync': f.hooks,
     '@/services/contract-lifecycle.service': { contractLifecycleService: { get(id) { const call = deferred(); reads.push({ id, ...call }); return call.promise; }, accept(...args) { accepts.push(args); return Promise.resolve(); },
@@ -185,6 +186,7 @@ test('settlement read failures keep current state, retry on the next signal, and
 function adjustment() {
   const f = environment(), reads = [];
   const Component = load('components/contract/detail/SettlementPaymentPanel.tsx', {
+    ...paymentMocks(),
     react: f.runtime.hooks, 'next/image': nullComponent, sonner: { toast: { success() {}, error() {} } },
     '@/components/payment/PaymentReceiptActions': nullComponent,
     '@/services/payment-request.service': { getContractPayments(id) { const call = deferred(); reads.push({ id, ...call }); return call.promise; } },
@@ -214,11 +216,12 @@ test('deposit adjustments refresh their authorized collection for new payments, 
 function modal(actor = 'owner') {
   const f = environment(), auth = { profile: { id: actor } }, reads = [], reports = [], updates = [], toasts = [], sessions = [];
   const Component = load('components/rental-request/RentalPaymentModal.tsx', {
+    ...paymentMocks(),
     react: f.runtime.hooks, 'lucide-react': icons, sonner: { toast: { success: message => toasts.push(message), error: message => toasts.push(message) } },
     qrcode: { toDataURL: async () => 'data:qr' }, '@/features/auth/useAuth': { useAuth: () => auth },
     '@/services/payment-request.service': { getPaymentRequest(id) { const call = deferred(); reads.push({ id, ...call }); return call.promise; },
       reportTransfer(...args) { const call = deferred(); reports.push({ args, ...call }); return call.promise; },
-      createProofUploadSession(id) { sessions.push(id); return Promise.resolve({ sessionId: 'session-1', uploadPageUrl: 'https://proof.test/session', expiresAt: '2099-01-01T00:00:00Z' }); },
+      createProofUploadSession(id) { sessions.push(id); return Promise.resolve({ sessionId: 'session-1', uploadPath: '/u/payment-proof/' + 'x'.repeat(43), expiresAt: '2099-01-01T00:00:00Z' }); },
       getProofUploadSessionStatus: async () => ({ status: 'AWAITING_UPLOAD' }) },
     '@/services/storage.service': { uploadPaymentProof: async () => 'proof-id' }, '@/utils/apiError': { getApiErrorMessage: error => error.message },
     '@/components/complaint/ComplaintPanel': nullComponent,
@@ -266,9 +269,9 @@ test('a live payment signal keeps the mobile proof session and does not create a
   const f = modal(); f.mount(); await f.answer(0);
   f.button('Tôi đã chuyển khoản').props.onClick(); await f.runtime.settle();
   f.button('Tải chứng từ từ điện thoại').props.onClick(); await f.runtime.settle();
-  assert.match(html(f.runtime), /https:\/\/proof.test\/session/); assert.deepEqual(f.sessions, ['refund-1']);
+  assert.match(html(f.runtime), /https:\/\/proof\.test\/payment-proof#x{43}/); assert.deepEqual(f.sessions, ['refund-1']);
   await f.signal('notifyPaymentChanged'); await f.answer(1);
-  assert.match(html(f.runtime), /https:\/\/proof.test\/session/); assert.deepEqual(f.sessions, ['refund-1']);
+  assert.match(html(f.runtime), /https:\/\/proof\.test\/payment-proof#x{43}/); assert.deepEqual(f.sessions, ['refund-1']);
   await f.timers.advance(5000); await f.runtime.settle(); assert.equal(f.reads.length, 2);
   f.runtime.unmount(); assert.equal(f.timers.size, 0);
 });
@@ -276,6 +279,7 @@ test('a live payment signal keeps the mobile proof session and does not create a
 function settlementPayment(over = {}, isLandlord = true) {
   const f = environment(), reads = [], uploads = [], reports = [], parents = [], errors = [];
   const Component = load('components/contract/detail/SettlementPaymentPanel.tsx', {
+    ...paymentMocks(),
     react: f.runtime.hooks, 'next/image': nullComponent, sonner: { toast: { success() {}, error: error => errors.push(error) } },
     '@/components/payment/PaymentReceiptActions': nullComponent,
     '@/hooks/useAgreementChangeSync': f.hooks, '@/utils/apiError': { getApiErrorMessage: error => error.message },

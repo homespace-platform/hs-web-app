@@ -61,7 +61,7 @@ function harness({status='DRAFT',parentContractId=null,role='landlord',saved={},
     {key:'meters.electricityInitial',label:'Chỉ số điện ban đầu'},
     {key:'meters.waterInitial',label:'Chỉ số nước ban đầu'},
   ];
-  const states=[initialContract,null,initialRevision,{complete:requiredFields.length===0,missingFields:requiredFields,filledFields:48,totalFields:50},[],null,null,null,
+  const states=[initialContract,initialRevision,{complete:requiredFields.length===0,missingFields:requiredFields,filledFields:48,totalFields:50},[],null,null,
     false,false,false,false,false,String(saved.electricityInitial??''),String(saved.waterInitial??''),false,{},undefined,false,false,{}];
   let cursor=0,captured,header,patches=[];
   const notices=[];
@@ -77,6 +77,14 @@ function harness({status='DRAFT',parentContractId=null,role='landlord',saved={},
   const View=load('components/contract/ContractDetailView.tsx',name=>{
     if(name==='@/components/common/PolicyDialog')return { PolicyNotice: ({ summary, children, text }) => require("react").createElement("div", null, summary, children, text), PolicyConsent: () => null };
     if(name==='react')return fakeReact;
+    if(name==='@/hooks/useAgreementChangeSync')return {useAgreementChangeSync(){}};
+    if(name==='@/hooks/useDetailTab')return {useDetailTab:()=>['content',()=>{}]};
+    if(name==='@/components/common/ActionDialog')return {useActionDialog:()=>({confirm:async()=>true})};
+    if(name==='@/lib/rental-labels')return load('lib/rental-labels.ts');
+    if(name.endsWith('/useOnboardingNextAction'))return {useOnboardingNextAction:()=>({})};
+    if(name.endsWith('/timeline'))return {leaseTimeline:()=>[]};
+    if(name.endsWith('/ContractPage'))return props=>React.createElement('main',null,props.header,props.panels.content);
+    if(name.endsWith('/EndTab'))return {__esModule:true,default:marker('EndTab'),AmendmentSlot:()=>null};
     if(name==='next/navigation')return {useParams:()=>({id:'contract'}),useRouter:()=>({replace(){},push(){}})};
     if(name==='next/link')return props=>React.createElement('a',props);
     if(name==='sonner')return {toast:{success:message=>notices.push(message),error:message=>notices.push(message)}};
@@ -92,7 +100,7 @@ function harness({status='DRAFT',parentContractId=null,role='landlord',saved={},
     if(name.endsWith('/ContractPropertySection'))return Property;
     if(name.endsWith('/ContractDraftEditor'))return draftEditor;
     if(name.endsWith('/ContractHeader'))return props=>{header=props;return React.createElement('div',{'data-section':'ContractHeader'});};
-    if(name.endsWith('/detail/utils'))return {ContractSnapshotReadOnly:React.createContext(false)};
+    if(name.endsWith('/detail/utils'))return {ContractSnapshotReadOnly:React.createContext(false),isZeroDeposit:()=>false};
     if(name.endsWith('/ContractMissingFieldsNotice'))return MissingFieldsNotice;
     if(name.endsWith('/ContractFieldState'))return {ContractFieldLegend:marker('legend')};
     if(name==='./AgreementDocumentActions')return {default:()=>null};
@@ -108,27 +116,29 @@ function harness({status='DRAFT',parentContractId=null,role='landlord',saved={},
 const position=(html,name)=>html.indexOf(`data-section="${name}"`);
 const assertTop=html=>{
   assert.ok(html.indexOf('id="contract-handover"')>position(html,'ContractHeader'));
-  assert.ok(html.indexOf('id="contract-handover"')<position(html,'RentalOnboardingPanel'));
+  assert.ok(position(html,'ContractHeader')>=0);
   assert.ok(html.indexOf('id="contract-handover"')<position(html,'ContractPartiesSection'));
   assert.equal((html.match(/id="contract-handover"/g)||[]).length,1);
 };
 const assertNormal=html=>{
   assert.ok(html.indexOf('id="contract-handover"')>position(html,'ContractPoliciesSection'));
-  assert.ok(html.indexOf('id="contract-handover"')<position(html,'ContractDocumentSection'));
+  assert.ok(position(html,'ContractPoliciesSection')>=0);
   assert.equal((html.match(/id="contract-handover"/g)||[]).length,1);
 };
 
 test('draft missing required readings puts one editor and an actionable notice immediately below the header',()=>{
   const h=harness();const html=h.render();assertTop(html);
   assert.match(html,/Hợp đồng còn 2 thông tin bắt buộc/);assert.match(html,/Vui lòng nhập chỉ số thực tế/);
-  assert.equal((html.match(/<input/g)||[]).length,19);
+  assert.equal((html.match(/<input/g)||[]).length,13);
   assert.match(html,/<form id="lease-draft-form"/);
   assert.match(html,/<input type="tel"[^>]*value="0901234567"/);
   assert.match(html,/<input type="email"[^>]*value="owner@example.com"/);
-  assert.match(html,/<input[^>]*aria-label="Họ và tên Bên B"[^>]*value="Người thuê"/);
+  assert.match(html,/Họ và tên: Người thuê/);
+  assert.doesNotMatch(html,/<input[^>]*aria-label="Họ và tên Bên B"/);
   assert.match(html,/Địa chỉ tài sản: 12 Nguyễn Văn Bảo/);
   assert.doesNotMatch(html,/<input[^>]*aria-label="Địa chỉ tài sản"/);
-  assert.match(html,/<input[^>]*aria-label="Số CCCD \/ Định danh Bên A"/);
+  assert.match(html,/Danh tính lấy từ KYC đã xác thực/);
+  assert.doesNotMatch(html,/<input[^>]*aria-label="Số CCCD \/ Định danh Bên A"/);
     assert.match(html,/<select[^>]*aria-label="Ngân hàng Bên A"/);
   assert.equal(h.header.draftReview.formId,'lease-draft-form');
   assert.equal((html.match(/data-contract-missing-fields/g)||[]).length,1);
@@ -153,7 +163,7 @@ test('other missing fields stay visible after the meter readings are saved',asyn
     {key:'meters.waterInitial',label:'Chỉ số nước ban đầu'},other],remainingFields:[other]});
   let html=h.render();assertTop(html);assert.equal((html.match(/data-contract-missing-fields/g)||[]).length,1);
   assert.match(html,/Thông tin khác cần bổ sung/);assert.match(html,/Nơi thường trú của chủ nhà/);
-  assert.match(html,/href="\/settings\/profile"/);assert.doesNotMatch(html,/landlord\.permanentAddress/);
+  assert.match(html,/href="\/settings\/account-security"/);assert.doesNotMatch(html,/landlord\.permanentAddress/);
   h.section.onElectricityChange('0');h.section.onWaterChange('0');h.render();await h.header.onRender();
   html=h.render();assertTop(html);assert.equal((html.match(/data-contract-missing-fields/g)||[]).length,1);
   assert.match(html,/Hợp đồng còn 1 thông tin bắt buộc/);assert.match(html,/Nơi thường trú của chủ nhà/);

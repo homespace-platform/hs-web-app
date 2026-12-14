@@ -1,14 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
-import { load, hookRuntime, clock, events, service, deferred, plain, Link, html, nullComponent } from './helpers/notification-runtime.mjs';
+import { load, hookRuntime, clock, events, service, deferred, plain, Link, html, nullComponent, paymentMocks } from './helpers/notification-runtime.mjs';
 
 const TYPES = ['AGREEMENT_REVIEW_READY', 'AGREEMENT_SIGNING_TURN', 'AGREEMENT_FULLY_SIGNED', 'AGREEMENT_SIGNATURE_NEEDS_REVIEW', 'AGREEMENT_SIGNING_DUE_SOON'];
 const AMENDMENT_TYPES = ['AMENDMENT_RESPONSE_NEEDED', 'AMENDMENT_DECIDED', 'AMENDMENT_WITHDRAWN', 'AMENDMENT_EXPIRED', 'AMENDMENT_APPLIED'];
 const RENEWAL_TYPES = ['RENEWAL_REQUESTED', 'RENEWAL_APPROVED', 'RENEWAL_REJECTED', 'RENEWAL_EXPIRED'];
 const TERMINATION_TYPES = ['TERMINATION_RESPONSE_NEEDED', 'TERMINATION_AGREED', 'TERMINATION_DECLINED', 'TERMINATION_WITHDRAWN',
   'TERMINATION_NOTICE_ISSUED', 'TERMINATION_REVIEW_REQUESTED', 'TERMINATION_REVIEW_APPROVED',
-  'TERMINATION_NOTICE_CANCELLED', 'TERMINATION_ENDED', 'LEASE_EXPIRED'];
+  'TERMINATION_NOTICE_CANCELLED', 'TERMINATION_ENDED', 'LEASE_EXPIRED', 'LEASE_INACTIVITY_WARNING',
+  'LEASE_MANAGEMENT_PAUSED', 'LEASE_MANAGEMENT_REQUEST', 'LEASE_MANAGEMENT_REMINDER', 'LEASE_MANAGEMENT_UPDATED', 'LEASE_DECISION_READY', 'LEASE_DECISION_CONTINUED'];
 
 test('agreement tags and scoped signals do not leak into other notification families', () => {
   const api = service();
@@ -80,7 +81,7 @@ function landing({ user = 'owner', contractId = 'child-1', documents = [], searc
     react: runtime.hooks, 'next/link': Link,
     'next/navigation': { useRouter: () => router, useParams: () => ({ id: contractId }), useSearchParams: () => new URLSearchParams() },
     '@/lib/contract-routes': { contractDetailPath: (side, id) => `/dashboard/${side}/contracts/${id}`, invoiceDetailPath: id => `/dashboard/invoices/${id}` },
-    '@/lib/payment-module': { safeResourceId: value => typeof value === 'string' && /^[\w-]+$/.test(value) ? value : null },
+    ...paymentMocks(),
     '@/services/contract.service': { contractService: { getContract } },
     '@/services/rental-workflow.service': { rentalWorkflowService: { async documents(...args) { documentCalls.push(args); return documents; } } },
     '@/components/rental-request/RentalWorkflowPanel': Workflow,
@@ -156,6 +157,7 @@ test('early-exit document UI opens the exact requested historical child and neve
     }, { ...timers.globals, document });
     const rows = [{ signingContractId: 'new-child', current: true }, { signingContractId: 'child-1', current: false }];
     const Component = load('components/rental-request/WorkflowDocumentsPanel.tsx', {
+      '@/components/common/PolicyDialog': { PolicyNotice: nullComponent },
       react: runtime.hooks, sonner: { toast: { error() {} } },
       '@/hooks/useAgreementChangeSync': { useAgreementChangeSync },
       '@/services/rental-workflow.service': { rentalWorkflowService: { async documents(...args) { lists.push(args); return lists.length > 1 && pending ? pending.promise : rows; } } },

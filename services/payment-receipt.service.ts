@@ -15,7 +15,8 @@ export interface PaymentReceipt {
   contractNumber?: string;
   propertyAddress?: string;
   periodLabel?: string;
-  transferReference: string;
+  transferReference?: string | null;
+  paymentMethod?: import("@/types/payment-request.type").PaymentMethod;
   pdfStatus: "PENDING" | "READY" | "FAILED";
   snapshotHash: string;
 }

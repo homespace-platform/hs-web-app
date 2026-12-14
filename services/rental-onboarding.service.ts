@@ -1,6 +1,6 @@
 import axiosClient from "@/lib/axios-client";
 import type { ApiResponse } from "@/types/api.type";
-import type { PaymentRequest } from "@/types/payment-request.type";
+import type { PaymentMethod, PaymentRequest } from "@/types/payment-request.type";
 
 export interface RentalStartChange {
   id: string; previousDate: string; requestedDate: string; reason: string;
@@ -55,5 +55,5 @@ export const rentalOnboardingService = {
   async cancel(id: string, reason: string) { return (await axiosClient.post<ApiResponse<RentalOnboarding>>(`${base(id)}/cancellation`, { reason })).data.result; },
   async reopenSigning(id: string, reason: string) { return (await axiosClient.post<ApiResponse<RentalOnboarding>>(`${base(id)}/reopen-signing`, { reason })).data.result; },
   async decideCancel(id: string, approve: boolean) { return (await axiosClient.put<ApiResponse<RentalOnboarding>>(`${base(id)}/cancellation`, { approve })).data.result; },
-  async review(id: string, paymentId: string, received: boolean, reason: string) { return (await axiosClient.put<ApiResponse<RentalOnboarding>>(`${base(id)}/payments/${paymentId}/review`, { received, reason })).data.result; },
+  async review(id: string, paymentId: string, received: boolean, reason: string, paymentMethod?: PaymentMethod) { return (await axiosClient.put<ApiResponse<RentalOnboarding>>(`${base(id)}/payments/${paymentId}/review`, { received, reason, paymentMethod })).data.result; },
 };

@@ -18,7 +18,7 @@ export function paymentSummaryTitle(payment:RentalRequestResponse["initialPaymen
 }
 
 export function canReviewReservationReceipt(payment: PaymentRequest, actorId: string | null, isLandlord: boolean) {
-  return isLandlord && !!actorId && actorId===payment.payeeId && payment.direction==="TENANT_TO_LANDLORD"
+  return !payment.paymentBlocked && isLandlord && !!actorId && actorId===payment.payeeId && payment.direction==="TENANT_TO_LANDLORD"
     && ["RESERVATION_DEPOSIT","INITIAL"].includes(payment.type) && payment.status==="TRANSFER_REPORTED";
 }
 

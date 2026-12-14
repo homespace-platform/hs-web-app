@@ -42,5 +42,6 @@ test('email toggle shows only for SYSTEM, PAYMENT and CONTRACT, listed first, wi
   const order = [...markup.matchAll(/data-category="([A-Z_]+)"/g)].map((m) => m[1]);
   assert.deepEqual(new Set(order.slice(0, 3)), new Set(['SYSTEM', 'PAYMENT', 'CONTRACT']));
   assert.match(markup, /Biên nhận thanh toán luôn được gửi qua email kèm file PDF\./);
-  assert.match(markup, /Khi hợp đồng thuê ký xong, email kèm PDF hợp đồng thuê và hợp đồng cọc\./);
+  assert.match(markup, /Ký xong hợp đồng cọc, bạn nhận PDF cọc\./);
+  assert.match(markup, /Khi ký xong hợp đồng thuê, bạn nhận PDF thuê kèm bản cọc nếu có\./);
 });

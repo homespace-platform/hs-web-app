@@ -5,6 +5,7 @@ import { useStickyTop } from "@/hooks/useStickyTop";
 import Image from "next/image";
 import ListingPoliciesCard from "@/components/listing/ListingPoliciesCard";
 import NearbyPlacesPanel from "@/components/nearby/NearbyPlacesPanel";
+import ListingReport from "./ListingReport";
 import type { ListingPolicyValue } from "@/types/listing-policy.type";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -513,6 +514,9 @@ export default function RentDetailView({
                 <Eye className="w-3.5 h-3.5" />
                 {property.viewCount ?? property.viewsCount ?? 0} lượt xem
               </span>
+              {!previewMode && publicListing && !isOwner && property.id && (
+                <ListingReport key={property.id} listingId={property.id} />
+              )}
             </div>
 
             <div className="mt-5 flex flex-wrap items-baseline gap-x-2 gap-y-2">

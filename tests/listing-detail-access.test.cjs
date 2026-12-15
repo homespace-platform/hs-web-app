@@ -4,6 +4,20 @@ const read=file=>fs.readFileSync(path.join(__dirname,"..",file),"utf8");
 const output=ts.transpileModule(read("lib/listing-detail-access.ts"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
 const mod={exports:{}};vm.runInThisContext(`(function(module,exports){${output}\n})`)(mod,mod.exports);
 const {listingDetailPath,fetchListingForViewer}=mod.exports;
+test("listing reports send only the reason to the selected listing", async () => {
+  const calls = [];
+  const service = {};
+  const code = ts.transpileModule(read("services/listing.service.ts"), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  }).outputText;
+  vm.runInNewContext(code, {
+    exports: service,
+    require: name => name === "@/lib/axios-client" ? { default: { post: (...args) => calls.push(args) } } : {},
+  });
+  await service.default.report("id/1", "Sai giá");
+  assert.equal(calls[0][0], "/api/v1/listings/id%2F1/reports");
+  assert.deepEqual({ ...calls[0][1] }, { reason: "Sai giá" });
+});
 test("rental request list and details link to the full listing page, not the preview modal",()=>{
   assert.equal(listingDetailPath("listing-id"),"/rent/listing-id");
   assert.equal(listingDetailPath("a/b?next=x"),"/rent/a%2Fb%3Fnext%3Dx");

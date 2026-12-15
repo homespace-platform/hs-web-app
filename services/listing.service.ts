@@ -24,6 +24,10 @@ export interface MyListingsQueryParams {
 }
 
 const listingService = {
+  async report(listingId: string, reason: string) {
+    await axiosClient.post(`/api/v1/listings/${encodeURIComponent(listingId)}/reports`, { reason });
+  },
+
   /**
    * Lấy danh mục tùy chọn (tiện ích, nội thất) công khai
    */

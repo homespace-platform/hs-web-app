@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { motion, useMotionValue, useSpring } from "motion/react";
 
-// Con trỏ mũi tên xanh chạy mượt theo chuột (spring), nghiêng nhẹ theo hướng di chuyển.
+// Con trỏ mũi tên xanh bám sát chuột (không trễ), nghiêng nhẹ theo hướng di chuyển.
 // Chỉ bật trên thiết bị có chuột và khi không bật giảm chuyển động.
 const NATIVE =
   'input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]), textarea, select, [contenteditable=""], [contenteditable="true"], [role="slider"]';
@@ -16,8 +16,6 @@ export default function SmoothCursor() {
   const [mode, setMode] = useState<Mode>("hidden");
   const x = useMotionValue(-100);
   const y = useMotionValue(-100);
-  const sx = useSpring(x, { damping: 40, stiffness: 500, mass: 0.6 });
-  const sy = useSpring(y, { damping: 40, stiffness: 500, mass: 0.6 });
   const tilt = useMotionValue(0);
   const rotate = useSpring(tilt, { damping: 20, stiffness: 200 });
 
@@ -79,8 +77,8 @@ export default function SmoothCursor() {
         position: "fixed",
         left: 0,
         top: 0,
-        x: sx,
-        y: sy,
+        x,
+        y,
         rotate,
         transformOrigin: "0 0",
         pointerEvents: "none",
@@ -92,7 +90,7 @@ export default function SmoothCursor() {
       }}
       transition={{ duration: 0.15 }}
     >
-      <svg width="22" height="22" viewBox="0 0 22 22" style={{ overflow: "visible" }}>
+      <svg width="32" height="32" viewBox="0 0 22 22" style={{ overflow: "visible" }}>
         <path
           d="M0 0 L0 17 L4.5 13 L7.5 20 L10 19 L7 12 L13 12 Z"
           fill="#2563eb"

@@ -13,7 +13,6 @@ import {
   Plus,
   Sparkles,
   Users,
-  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import AiChatWindow from "@/components/chat/AiChatWindow";
@@ -386,15 +385,6 @@ export default function FloatingChatDock({ onClose }: FloatingChatDockProps) {
             className="inline-flex size-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground cursor-pointer"
           >
             <Minus className="size-4" />
-          </button>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Đóng khung chat"
-            title="Đóng"
-            className="inline-flex size-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground cursor-pointer"
-          >
-            <X className="size-4" />
           </button>
         </div>
       </div>

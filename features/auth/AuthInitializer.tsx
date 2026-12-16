@@ -8,7 +8,7 @@ import { isProtectedRoute } from "@/features/auth/protectedRoutes";
 import { useAppDispatch } from "@/store/hooks";
 import { PERMISSIONS_STALE_EVENT, createThrottle } from "@/lib/permissions";
 import { sessionCleared, sessionInitialized } from "@/features/auth/authSlice";
-import { PROFILE_GATE_STALE_EVENT } from "@/lib/profile-gate";
+import { PROFILE_GATE_STALE_EVENT, clearProfileBannerDismissed } from "@/lib/profile-gate";
 import { fetchCurrentUser, fetchMyPermissions, fetchOnboardingStatus, userCleared } from "@/features/user/userSlice";
 import { fetchFavoriteIds, favoritesCleared } from "@/features/favorite/favoriteSlice";
 import { fetchHistoryIds, historyCleared } from "@/features/history/historySlice";
@@ -22,6 +22,7 @@ export default function AuthInitializer({ children }: { children: React.ReactNod
 
     const clearSession = () => {
       if (!active) return;
+      clearProfileBannerDismissed();
       dispatch(sessionCleared());
       dispatch(userCleared());
       dispatch(favoritesCleared());
@@ -76,6 +77,7 @@ export default function AuthInitializer({ children }: { children: React.ReactNod
             router.replace(returnUrl);
           }
         } else {
+          clearProfileBannerDismissed();
           dispatch(userCleared());
           dispatch(favoritesCleared());
           dispatch(historyCleared());

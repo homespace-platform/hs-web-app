@@ -83,3 +83,64 @@ export function profileGateHref(response: { data?: unknown } | null | undefined)
 export function isKycChangeType(type: unknown): boolean {
   return type === "KYC_VERIFIED" || type === "KYC_REJECTED" || type === "KYC_RETRY_REQUIRED";
 }
+
+/** Storage key for temporarily dismissing the profile-completion banner for the current login session. */
+export const PROFILE_BANNER_DISMISSED_KEY = "hs:profile-banner-dismissed";
+
+export function profileBannerSessionToken(
+  userId: string | null | undefined,
+  sessionId?: string | null,
+): string | null {
+  if (!userId) return null;
+  return `${userId}:${sessionId || "session"}`;
+}
+
+function resolveBannerStorage(storage?: Pick<Storage, "getItem" | "setItem" | "removeItem"> | null) {
+  if (storage !== undefined) return storage;
+  if (typeof window === "undefined") return null;
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+export function isProfileBannerDismissed(
+  token: string | null,
+  storage?: Pick<Storage, "getItem" | "setItem" | "removeItem"> | null,
+): boolean {
+  if (!token) return false;
+  const store = resolveBannerStorage(storage);
+  if (!store) return false;
+  try {
+    return store.getItem(PROFILE_BANNER_DISMISSED_KEY) === token;
+  } catch {
+    return false;
+  }
+}
+
+export function dismissProfileBanner(
+  token: string | null,
+  storage?: Pick<Storage, "getItem" | "setItem" | "removeItem"> | null,
+): void {
+  if (!token) return;
+  const store = resolveBannerStorage(storage);
+  if (!store) return;
+  try {
+    store.setItem(PROFILE_BANNER_DISMISSED_KEY, token);
+  } catch {
+    // Ignore storage quota/privacy errors.
+  }
+}
+
+export function clearProfileBannerDismissed(
+  storage?: Pick<Storage, "getItem" | "setItem" | "removeItem"> | null,
+): void {
+  const store = resolveBannerStorage(storage);
+  if (!store) return;
+  try {
+    store.removeItem(PROFILE_BANNER_DISMISSED_KEY);
+  } catch {
+    // Ignore storage errors.
+  }
+}

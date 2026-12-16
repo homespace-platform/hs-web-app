@@ -6,6 +6,7 @@ import keycloak from "@/lib/keycloak";
 import { unregisterPushBeforeLogout } from "@/services/notification-push.service";
 import { sessionCleared } from "@/features/auth/authSlice";
 import { userCleared } from "@/features/user/userSlice";
+import { clearProfileBannerDismissed } from "@/lib/profile-gate";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 
 interface LoginFn {
@@ -49,6 +50,7 @@ export function useAuth() {
     } catch {
       // Continue logout if the notification service is unavailable.
     }
+    clearProfileBannerDismissed();
     dispatch(sessionCleared());
     dispatch(userCleared());
     router.replace("/");

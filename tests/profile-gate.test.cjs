@@ -78,3 +78,22 @@ test("KYC change notification types", () => {
   for (const type of ["KYC_VERIFIED", "KYC_REJECTED", "KYC_RETRY_REQUIRED"]) assert.equal(isKycChangeType(type), true);
   assert.equal(isKycChangeType("ACCOUNT_DISABLED"), false);
 });
+
+test("profile completion banner dismiss lasts for current login session and reappears on new login or logout", () => {
+  const map = new Map();
+  const store = {
+    getItem: (k) => (map.has(k) ? map.get(k) : null),
+    setItem: (k, v) => map.set(k, String(v)),
+    removeItem: (k) => map.delete(k),
+  };
+  const session1 = gate.profileBannerSessionToken("user-1", "sid-1");
+  const session2 = gate.profileBannerSessionToken("user-1", "sid-2");
+  assert.equal(gate.isProfileBannerDismissed(session1, store), false);
+  gate.dismissProfileBanner(session1, store);
+  assert.equal(gate.isProfileBannerDismissed(session1, store), true);
+  // New login session (new Keycloak sid) shows the banner again.
+  assert.equal(gate.isProfileBannerDismissed(session2, store), false);
+  // Explicit logout clears stored dismiss state even if fallback session token repeats.
+  gate.clearProfileBannerDismissed(store);
+  assert.equal(gate.isProfileBannerDismissed(session1, store), false);
+});

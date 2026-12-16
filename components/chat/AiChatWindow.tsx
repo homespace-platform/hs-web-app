@@ -10,7 +10,6 @@ import {
   Copy,
   PanelLeftOpen,
   Send,
-  Sparkles,
 } from "lucide-react";
 import type { AiChatSession } from "@/types/chat.type";
 import AiListingCards from "@/components/chat/AiListingCards";
@@ -23,6 +22,7 @@ import { safeAppointmentCards } from "@/lib/ai-appointment-cards";
 import { AI_QUICK_TOPICS } from "@/data/mock-chat-data";
 import { toast } from "sonner";
 import AiMarkdownMessage from "@/components/chat/AiMarkdownMessage";
+import AiThinkingProgress from "@/components/chat/AiThinkingProgress";
 import GuestAiLoginDialog from "@/components/chat/GuestAiLoginDialog";
 import { suggestedQuestions } from "@/lib/ai-suggested-questions";
 
@@ -345,7 +345,7 @@ export default function AiChatWindow({
             })}
 
             {isSending && (
-              <div className="flex gap-3 justify-start items-center">
+              <div className="flex gap-3 justify-start items-start">
                 <div className="w-8 h-8 rounded-full bg-white border border-primary/25 p-1 shrink-0 shadow-2xs flex items-center justify-center mt-0.5">
                   <Image
                     src="/logo/ai/homespace-ai-logo-removebg.png"
@@ -356,14 +356,10 @@ export default function AiChatWindow({
                     unoptimized
                   />
                 </div>
-                <div className="bg-card border border-border text-foreground rounded-2xl rounded-tl-sm px-4 py-3 shadow-2xs flex items-center gap-2.5">
-                  <Sparkles className="w-3.5 h-3.5 text-primary animate-pulse shrink-0" />
-                  <div className="flex items-center gap-1.5 py-1">
-                    <span className="ai-typing-dot" />
-                    <span className="ai-typing-dot" />
-                    <span className="ai-typing-dot" />
-                  </div>
-                </div>
+                <AiThinkingProgress
+                  question={[...messages].reverse().find((m) => m.sender === "me")?.content || ""}
+                  compact={mini}
+                />
               </div>
             )}
             <div ref={messagesEndRef} />

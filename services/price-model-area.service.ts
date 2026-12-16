@@ -25,7 +25,6 @@ export async function fetchAreaEstimate(wardId: string, category: Category, form
   try {
     const params = {
       wardId, category, areaM2: form.areaM2, furnishingStatus: form.furnishingStatus,
-      bedroomCount: form.bedroomCount ?? undefined, bathroomCount: form.bathroomCount ?? undefined,
     };
     const response = await axiosClient.get("/api/v1/ai/price/area/estimate", { params, timeout: MODEL_AREA_TIMEOUT_MS });
     const answer = normalizeAnswer(response.data);

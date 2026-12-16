@@ -4,20 +4,22 @@ import { useEffect, useState } from "react";
 import { Info } from "lucide-react";
 import type { ListingDetailResponse } from "@/types/listing.type";
 import type { PriceEstimate } from "@/lib/price-suggestion";
-import { barPosition, classifyPrice, formatRange, formatTrainedMonth, loadPriceInsight, type PriceBadge } from "@/lib/price-insight";
+import { barPosition, classifyPrice, formatRange, formatTrainedMonth, loadPriceInsight, toDetailPriceRequest, type PriceBadge } from "@/lib/price-insight";
 
 const BADGES: Record<PriceBadge, { label: string; className: string }> = {
   LOW: { label: "Thấp hơn mức gợi ý", className: "bg-sky-500/10 text-sky-800 dark:text-sky-200 border-sky-500/30" },
   FAIR: { label: "Phù hợp với mức gợi ý", className: "bg-emerald-500/10 text-emerald-800 dark:text-emerald-200 border-emerald-500/30" },
   HIGH: { label: "Cao hơn mức gợi ý", className: "bg-amber-500/10 text-amber-800 dark:text-amber-200 border-amber-500/30" },
 };
-const HELP = "Mức gợi ý được tính từ các tin có diện tích, vị trí, nội thất tương tự trên HomeSpace.";
+const HELP = "Ước tính từ dữ liệu mô phỏng theo loại nhà, vị trí, diện tích và nội thất.";
 
 /** Renders nothing while loading, when ineligible, or on any failure. The only AI call site on the detail page. */
 export default function PriceCompareBlock({ listing }: { listing: ListingDetailResponse }) {
   const [estimate, setEstimate] = useState<PriceEstimate | null>(null);
 
+  const signature = JSON.stringify(toDetailPriceRequest(listing));
   useEffect(() => {
+    setEstimate(null);
     let cancelled = false;
     // Defer past first paint/interaction so the page never waits on the AI service.
     const run = () => void loadPriceInsight(listing).then((e) => { if (!cancelled) setEstimate(e); });
@@ -30,9 +32,8 @@ export default function PriceCompareBlock({ listing }: { listing: ListingDetailR
       if (idle !== undefined) window.cancelIdleCallback(idle);
       window.clearTimeout(timer);
     };
-    // Keyed by listing id: a refreshed detail object must not trigger another call.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [listing.id]);
+  }, [listing.id, signature]);
 
   if (!estimate) return null;
   const price = listing.pricing.amount;
@@ -63,11 +64,11 @@ export default function PriceCompareBlock({ listing }: { listing: ListingDetailR
         />
       </div>
 
-      <p className="text-sm text-foreground">Giá gợi ý cho tin có diện tích, vị trí và nội thất tương tự: <strong>{range}</strong></p>
+      <p className="text-sm text-foreground">Khoảng giá tham khảo: <strong>{range}</strong></p>
       <ul className="space-y-1 text-xs text-muted-foreground">
-        <li>Giá thực tế có thể chênh khoảng {Math.round(estimate.marginPercent)}% so với gợi ý</li>
+        <li>Sai số trung bình trên tập kiểm tra khoảng {Math.round(estimate.marginPercent)}%</li>
         {month && <li>Cập nhật tháng {month}</li>}
-        <li>Đây là giá rao để tham khảo, có thể thương lượng với chủ nhà.</li>
+        <li>Giá thuê do hai bên thỏa thuận.</li>
         <li className="flex items-start gap-1.5"><Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" /><span>{HELP}</span></li>
       </ul>
     </div>

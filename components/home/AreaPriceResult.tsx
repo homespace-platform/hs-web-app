@@ -3,8 +3,8 @@
 import { useId, useState } from "react";
 import Link from "next/link";
 import {
-  AREA_INVALID, AREA_LABEL, BATHROOM_LABEL, BEDROOM_LABEL, COUNT_INVALID, FORM_HINT, FURNISHING_LABEL,
-  FURNISHING_OPTIONS, SEARCH_BUTTON, WARD_HINT, formFields, parseAreaM2, parseCount, rentSearchFor, rentSearchQuery,
+  AREA_INVALID, AREA_LABEL, FORM_HINT, FURNISHING_LABEL,
+  FURNISHING_OPTIONS, SEARCH_BUTTON, WARD_HINT, parseAreaM2, rentSearchFor, rentSearchQuery,
   type AnswerView, type AreaDefaults, type AreaForm, type Category, type Furnishing, type PriceAnswer,
 } from "@/lib/price-model-area";
 
@@ -28,23 +28,22 @@ function AnswerPanel({ defaults, first, estimate }: { defaults: AreaDefaults; fi
   // What the shown price belongs to: "search from this range" must use these, not the half-edited fields below.
   const [shown, setShown] = useState<{ answer: PriceAnswer; form: AreaForm } | null>({ answer: defaults.answer, form: defaults.form });
   const [area, setArea] = useState(String(defaults.form.areaM2).replace(".", ","));
-  const [bedrooms, setBedrooms] = useState(String(defaults.form.bedroomCount ?? ""));
-  const [bathrooms, setBathrooms] = useState(String(defaults.form.bathroomCount ?? ""));
   const [furnishing, setFurnishing] = useState<Furnishing>(defaults.form.furnishingStatus);
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const fields = formFields(defaults.category);
+  const clearAnswer = () => {
+    setView(null);
+    setShown(null);
+    setProblem(null);
+  };
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     const areaM2 = parseAreaM2(area);
-    const bedroomCount = fields.includes("bedrooms") ? parseCount(bedrooms) : null;
-    const bathroomCount = fields.includes("bathrooms") ? parseCount(bathrooms) : null;
     if (areaM2 === null) return setProblem(AREA_INVALID);
-    if ((fields.includes("bedrooms") && bedroomCount === null) || (fields.includes("bathrooms") && bathroomCount === null)) return setProblem(COUNT_INVALID);
     setProblem(null);
     setBusy(true);
-    const form = { areaM2, bedroomCount, bathroomCount, furnishingStatus: furnishing };
+    const form = { areaM2, furnishingStatus: furnishing };
     const next = await estimate(defaults.wardId, defaults.category, form);
     setBusy(false);
     if ("view" in next) {
@@ -82,23 +81,11 @@ function AnswerPanel({ defaults, first, estimate }: { defaults: AreaDefaults; fi
         <div className="mt-3 grid grid-cols-2 gap-3">
           <div>
             <label htmlFor={`${id}-area`} className="text-sm font-semibold text-foreground">{AREA_LABEL}</label>
-            <input id={`${id}-area`} inputMode="decimal" autoComplete="off" value={area} onChange={(e) => setArea(e.target.value)} className={`mt-1 ${FIELD}`} />
+            <input id={`${id}-area`} inputMode="decimal" autoComplete="off" value={area} disabled={busy} onChange={(e) => { clearAnswer(); setArea(e.target.value); }} className={`mt-1 ${FIELD}`} />
           </div>
-          {fields.includes("bedrooms") && (
-            <div>
-              <label htmlFor={`${id}-bed`} className="text-sm font-semibold text-foreground">{BEDROOM_LABEL}</label>
-              <input id={`${id}-bed`} inputMode="numeric" autoComplete="off" value={bedrooms} onChange={(e) => setBedrooms(e.target.value)} className={`mt-1 ${FIELD}`} />
-            </div>
-          )}
-          {fields.includes("bathrooms") && (
-            <div>
-              <label htmlFor={`${id}-bath`} className="text-sm font-semibold text-foreground">{BATHROOM_LABEL}</label>
-              <input id={`${id}-bath`} inputMode="numeric" autoComplete="off" value={bathrooms} onChange={(e) => setBathrooms(e.target.value)} className={`mt-1 ${FIELD}`} />
-            </div>
-          )}
           <div>
             <label htmlFor={`${id}-furn`} className="text-sm font-semibold text-foreground">{FURNISHING_LABEL}</label>
-            <select id={`${id}-furn`} value={furnishing} onChange={(e) => setFurnishing(e.target.value as Furnishing)} className={`mt-1 ${FIELD}`}>
+            <select id={`${id}-furn`} value={furnishing} disabled={busy} onChange={(e) => { clearAnswer(); setFurnishing(e.target.value as Furnishing); }} className={`mt-1 ${FIELD}`}>
               {FURNISHING_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
             </select>
           </div>

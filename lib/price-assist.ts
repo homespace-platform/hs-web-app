@@ -6,7 +6,7 @@ export type PricePosition = {
   percent: number; // |price - estimate| / estimate, whole percent
   marker: number; rangeStart: number; rangeEnd: number; // 0..100 positions on the visual bar
 };
-export type FailureKind = "outside" | "unavailable";
+export type FailureKind = "unsupported" | "outside" | "unavailable";
 
 // Duplicate of price-suggestion's SUPPORTED_UNITS: kept here so this file has zero imports.
 const SUPPORTED_UNITS = ["MONTH", "ROOM_MONTH"];
@@ -31,9 +31,9 @@ export function pricePosition(price: number, range: Range | null): PricePosition
 
 export function priceCheckMessage(p: PricePosition): string {
   if (p.position === "inside") return p.percent === 0
-    ? "Giá bạn nhập nằm trong khoảng giá thường gặp, gần đúng giá gợi ý."
-    : `Giá bạn nhập nằm trong khoảng giá thường gặp (chênh khoảng ${p.percent}% so với giá gợi ý).`;
-  return `Giá bạn nhập ${p.position === "above" ? "cao" : "thấp"} hơn khoảng giá thường gặp, ${p.position === "above" ? "cao" : "thấp"} hơn giá gợi ý khoảng ${p.percent}%.`;
+    ? "Giá bạn nhập nằm trong khoảng giá gợi ý, gần đúng giá gợi ý."
+    : `Giá bạn nhập nằm trong khoảng giá gợi ý (chênh khoảng ${p.percent}% so với giá gợi ý).`;
+  return `Giá bạn nhập ${p.position === "above" ? "cao" : "thấp"} hơn khoảng giá gợi ý, ${p.position === "above" ? "cao" : "thấp"} hơn giá gợi ý khoảng ${p.percent}%.`;
 }
 
 /** Likely missing/extra zero: a price 3x off the estimate whose /10 or x10 lands in the (30% widened) range. */
@@ -87,16 +87,16 @@ export function sourceLine(trainedAt: string | null | undefined, marginPercent: 
   const month = formatMonth(trainedAt);
   return [
     month && `Cập nhật tháng ${month}`,
-    Number.isFinite(marginPercent) && `giá thực tế có thể chênh khoảng ${Math.round(marginPercent as number)}%`,
-    "dựa trên giá rao của các tin đang đăng trên HomeSpace",
+    Number.isFinite(marginPercent) && `sai số trung bình trên tập kiểm tra khoảng ${Math.round(marginPercent as number)}%`,
+    "tham khảo từ dữ liệu mô phỏng",
   ].filter(Boolean).join(" · ");
 }
 
-// shortcut: rough bounding box of HCMC (incl. Binh Duong / Ba Ria merged areas), the server's 422 stays the source of truth.
-export const isInHcmc = (lat: number, lon: number) => lat >= 10.3 && lat <= 11.3 && lon >= 106.3 && lon <= 107.3;
+// Same coordinate limits as the AI service. Ward coverage is checked on the server.
+export const isInHcmc = (lat: number, lon: number) => lat >= 10.35 && lat <= 11.2 && lon >= 106.35 && lon <= 107.05;
 
 export const failureKind = (error: unknown): FailureKind =>
-  (error as { response?: { status?: number } })?.response?.status === 422 ? "outside" : "unavailable";
+  (error as { response?: { status?: number } })?.response?.status === 422 ? "unsupported" : "unavailable";
 
 export const LOCATION_HINT = "Nhập diện tích và chọn chi nhánh hoặc vị trí để nhận giá gợi ý.";
 
@@ -105,6 +105,7 @@ export function noSuggestionReason(ctx: { unit?: string | null; area: number; ha
   if (!ctx.unit || !SUPPORTED_UNITS.includes(ctx.unit)) return "Giá tính theo người hiện chưa có gợi ý";
   if (!(ctx.area > 0)) return "Nhập diện tích để xem giá gợi ý";
   if (!ctx.hasLocation) return LOCATION_HINT;
+  if (ctx.failure === "unsupported") return "Chưa đủ dữ liệu để gợi ý giá cho tin này. Bạn vẫn có thể nhập giá và đăng tin.";
   if (ctx.failure === "outside") return "Giá gợi ý hiện chỉ hỗ trợ khu vực TP.HCM";
   if (ctx.failure === "unavailable") return "Chưa lấy được giá gợi ý lúc này. Bạn vẫn có thể nhập giá và đăng tin bình thường.";
   return null;

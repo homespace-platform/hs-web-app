@@ -28,7 +28,7 @@ export default function PriceSuggestion({ request, onApply, price, unit, area, h
     const controller = new AbortController();
     const timer = setTimeout(() => {
       fetchPriceSuggestion(JSON.parse(key), controller.signal)
-        .then(setResult)
+        .then((r) => { if (!controller.signal.aborted) setResult(r); })
         .catch((error) => { if (!controller.signal.aborted) setFailure(failureKind(error)); });
     }, 700);
     return () => { clearTimeout(timer); controller.abort(); };
@@ -44,7 +44,7 @@ export default function PriceSuggestion({ request, onApply, price, unit, area, h
             <Lightbulb className="size-4 shrink-0 text-primary" aria-hidden="true" />
             <div className="min-w-0 flex-1">
               <p className="font-semibold text-foreground">Giá gợi ý: {result.estimate.toLocaleString("vi-VN")} ₫ / tháng</p>
-              <p className="text-xs text-muted-foreground">Khoảng giá thường gặp: {million(result.low)} – {million(result.high)}. Chỉ để tham khảo.</p>
+              <p className="text-xs text-muted-foreground">Khoảng giá gợi ý: {million(result.low)} – {million(result.high)}. Chỉ để tham khảo.</p>
               <p className="text-xs text-muted-foreground">{sourceLine(result.trainedAt, result.marginPercent)}</p>
             </div>
             <button type="button" onClick={() => onApply(result.estimate)}

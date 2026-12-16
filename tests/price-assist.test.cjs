@@ -37,10 +37,10 @@ test("pricePosition: below / inside / above, edges are inside", () => {
 });
 
 test("priceCheckMessage never claims outcomes", () => {
-  assert.equal(a.priceCheckMessage(a.pricePosition(5e6, range)), "Giá bạn nhập cao hơn khoảng giá thường gặp, cao hơn giá gợi ý khoảng 25%.");
+  assert.equal(a.priceCheckMessage(a.pricePosition(5e6, range)), "Giá bạn nhập cao hơn khoảng giá gợi ý, cao hơn giá gợi ý khoảng 25%.");
   assert.match(a.priceCheckMessage(a.pricePosition(3e6, range)), /thấp hơn/);
   assert.match(a.priceCheckMessage(a.pricePosition(4e6, range)), /gần đúng/);
-  assert.match(a.priceCheckMessage(a.pricePosition(4.2e6, range)), /nằm trong khoảng giá thường gặp/);
+  assert.match(a.priceCheckMessage(a.pricePosition(4.2e6, range)), /nằm trong khoảng giá gợi ý/);
 });
 
 test("typo guard both directions and negatives", () => {
@@ -76,9 +76,9 @@ test("month and source line", () => {
   assert.equal(a.formatMonth(null), null);
   assert.equal(
     a.sourceLine("2026-11-05T10:00:00Z", 9.7),
-    "Cập nhật tháng 11/2026 · giá thực tế có thể chênh khoảng 10% · dựa trên giá rao của các tin đang đăng trên HomeSpace",
+    "Cập nhật tháng 11/2026 · sai số trung bình trên tập kiểm tra khoảng 10% · tham khảo từ dữ liệu mô phỏng",
   );
-  assert.equal(a.sourceLine(undefined, undefined), "dựa trên giá rao của các tin đang đăng trên HomeSpace");
+  assert.equal(a.sourceLine(undefined, undefined), "tham khảo từ dữ liệu mô phỏng");
 });
 
 test("noSuggestionReason priority and loading state", () => {
@@ -92,7 +92,7 @@ test("noSuggestionReason priority and loading state", () => {
 });
 
 test("failureKind and HCMC box", () => {
-  assert.equal(a.failureKind({ response: { status: 422 } }), "outside");
+  assert.equal(a.failureKind({ response: { status: 422 } }), "unsupported");
   assert.equal(a.failureKind({ code: "ECONNABORTED" }), "unavailable");
   assert.equal(a.failureKind(null), "unavailable");
   assert.equal(a.isInHcmc(10.77, 106.69), true);

@@ -30,7 +30,7 @@ const insight = load("lib/price-insight.ts", {
 });
 
 const base = {
-  id: "l1", status: "PUBLISHED", areaM2: 25, address: { latitude: 10.77, longitude: 106.69 },
+  id: "l1", status: "PUBLISHED", areaM2: 25, address: { wardId: '7948', latitude: 10.77, longitude: 106.69 },
   amenities: [{ code: "WIFI", name: "Wifi", sortOrder: 1 }], customAmenities: [],
   pricing: { amount: 4e6, unit: "MONTH" },
 };
@@ -45,13 +45,22 @@ const house = { ...base, id: "l3", category: "HOUSE",
 beforeEach(() => { insight.clearPriceInsightCache(); calls = 0; });
 
 test("request mapping for room, apartment and house", () => {
-  const r = insight.toDetailPriceRequest(room);
-  assert.deepEqual([r.category, r.area_m2, r.lat, r.lon, r.restroom_type, r.bedroom_count, r.floor_number, r.amenities],
-    ["ROOM", 25, 10.77, 106.69, "PRIVATE", 1, 3, ["WIFI"]]);
-  const a = insight.toDetailPriceRequest(apartment);
-  assert.deepEqual([a.floor_number, a.building_total_floors, a.bedroom_count, a.furnishing_status], [8, 20, 2, "FULL"]);
-  const h = insight.toDetailPriceRequest(house);
-  assert.deepEqual([h.land_area_m2, h.total_floors, h.has_garage, h.has_rooftop, h.frontage_width_m], [60, 3, true, false, 5]);
+  for (const item of [room, apartment, house]) {
+    const req = insight.toDetailPriceRequest(item);
+    assert.deepEqual(req, {
+      category: item.category, ward_id: '7948', price_unit: item.pricing.unit,
+      area_m2: item.areaM2, lat: 10.77, lon: 106.69,
+      furnishing_status: (item.roomDetail ?? item.apartmentDetail ?? item.houseDetail).furnishingStatus,
+    });
+  }
+});
+
+test('cached price is invalidated on ward change or removal', async () => {
+  const listing = room;
+  await insight.loadPriceInsight(listing);
+  await insight.loadPriceInsight({ ...listing, address: { ...listing.address, wardId: '28428' } });
+  assert.equal(calls, 2);
+  assert.equal(await insight.loadPriceInsight({ ...listing, address: null }), null);
 });
 
 test("ineligible listings give no request", () => {

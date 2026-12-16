@@ -17,7 +17,7 @@ function load(relativePath, mocks = {}) {
 }
 
 const { toPriceRequest } = load("lib/price-suggestion.ts", { "@/lib/axios-client": {} });
-const address = { latitude: 10.77, longitude: 106.69 };
+const address = { wardId: '7948', latitude: 10.77, longitude: 106.69 };
 const room = { category: "ROOM", areaM2: 20, pricing: { unit: "ROOM_MONTH" }, amenityCodes: ["WIFI"],
   roomDetail: { furnishingStatus: "BASIC", restroomType: "PRIVATE", kitchenType: "NONE", balconyType: "NONE", hasWindow: true,
     hasMezzanine: false, parkingPolicy: "FREE", floorNumber: null, maxOccupants: 2 } };
@@ -27,8 +27,10 @@ test("room payload becomes a price request with Core field names", () => {
   assert.equal(request.category, "ROOM");
   assert.equal(request.area_m2, 20);
   assert.equal(request.lat, 10.77);
-  assert.equal(request.restroom_type, "PRIVATE");
-  assert.equal(request.bedroom_count, 1); // rooms are trained as 1 bedroom / 1 bathroom
+  assert.equal(request.ward_id, '7948');
+  assert.equal(request.price_unit, 'ROOM_MONTH');
+  assert.equal(request.bedroom_count, undefined);
+  assert.equal(toPriceRequest(room, { ...address, wardId: null }), null);
   assert.ok(!("floor_number" in request)); // null fields are left out
 });
 

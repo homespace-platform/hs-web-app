@@ -1454,7 +1454,7 @@ export default function ListingEditor({
     if (enteredArea > 0 && priceAddress) priceRequest = toPriceRequest(pricePayload, priceAddress);
   } catch { /* hint only */ }
   const priceContext = {
-    unit: priceUnit, area: enteredArea > 0 ? enteredArea : 0, hasLocation: Boolean(priceAddress),
+    unit: priceUnit, area: enteredArea > 0 ? enteredArea : 0, hasLocation: Boolean(priceAddress?.wardId && priceAddress.latitude && priceAddress.longitude),
     cityId: priceAddress?.cityId, wardId: priceAddress?.wardId,
   };
   const pricingSection = (

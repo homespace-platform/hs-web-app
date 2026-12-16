@@ -1,6 +1,7 @@
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import HeroSection from "@/components/home/HeroSection";
+import IntroVideo from "@/components/home/IntroVideo";
 import FeaturedProperties from "@/components/home/FeaturedProperties";
 import PopularLocations from "@/components/home/PopularLocations";
 import LocationMapExplorer from "@/components/home/LocationMapExplorer";
@@ -16,6 +17,8 @@ export default function HomePage() {
       <main className="flex-grow pt-20">
         {/* 1. Hero & AI Search Section */}
         <HeroSection />
+
+        <IntroVideo />
 
         {/* 2. Featured / Nearby Properties ("Nhà cho thuê quanh bạn") */}
         <FeaturedProperties />

@@ -16,13 +16,13 @@ export default function ClickRipple() {
       ring.setAttribute("aria-hidden", "true");
       Object.assign(ring.style, {
         position: "fixed",
-        left: `${e.clientX - 18}px`,
-        top: `${e.clientY - 18}px`,
-        width: "36px",
-        height: "36px",
+        left: `${e.clientX - 24}px`,
+        top: `${e.clientY - 24}px`,
+        width: "48px",
+        height: "48px",
         borderRadius: "9999px",
-        border: "2px solid rgba(37, 99, 235, 0.55)",
-        background: "rgba(37, 99, 235, 0.12)",
+        border: "3px solid rgba(37, 99, 235, 0.85)",
+        background: "rgba(37, 99, 235, 0.22)",
         pointerEvents: "none",
         zIndex: "2147483647",
       });
@@ -30,9 +30,9 @@ export default function ClickRipple() {
       const anim = ring.animate(
         [
           { transform: "scale(0.3)", opacity: 1 },
-          { transform: "scale(1.5)", opacity: 0 },
+          { transform: "scale(1.8)", opacity: 0 },
         ],
-        { duration: 450, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+        { duration: 550, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
       );
       anim.onfinish = () => ring.remove();
     };

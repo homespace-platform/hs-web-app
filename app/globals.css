@@ -219,3 +219,15 @@
     }
   }
 }
+
+/* Con trỏ tùy chỉnh (SmoothCursor): ẩn con trỏ hệ thống, giữ lại ở ô nhập liệu. */
+html.hs-smooth-cursor,
+html.hs-smooth-cursor * {
+  cursor: none !important;
+}
+html.hs-smooth-cursor :is(input:not([type="checkbox"], [type="radio"], [type="button"], [type="submit"]), textarea, [contenteditable=""], [contenteditable="true"]) {
+  cursor: text !important;
+}
+html.hs-smooth-cursor :is(select, [role="slider"]) {
+  cursor: default !important;
+}

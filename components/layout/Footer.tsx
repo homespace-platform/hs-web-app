@@ -111,8 +111,18 @@ export default function Footer() {
           </section>
         </div>
 
-        <div className="flex flex-col gap-2 border-t border-white/15 py-4 pr-16 text-sm text-slate-400 lg:flex-row lg:items-center lg:justify-between lg:pr-12">
-          <p>© 2026 HomeSpace · Bản demo khoá luận</p>
+        <div className="border-t border-white/15 pt-5 pr-16 text-sm leading-6 text-slate-300 lg:pr-12">
+          <p>HomeSpace phục vụ học tập và nghiên cứu, không nhằm mục đích thương mại.</p>
+          <p className="mt-1">
+            Hình ảnh trong các tin đăng mẫu chỉ dùng để minh họa tính năng. Quyền đối với hình ảnh và nhãn hiệu thuộc về
+            các chủ sở hữu tương ứng. Việc hiển thị logo không hàm ý các thương hiệu này tài trợ hoặc hợp tác với HomeSpace.{" "}
+            <Link href={contactLink.href} className={`underline underline-offset-4 hover:text-white ${focus}`}>
+              Liên hệ về bản quyền
+            </Link>
+          </p>
+        </div>
+        <div className="flex flex-col gap-2 py-4 pr-16 text-sm text-slate-400 lg:flex-row lg:items-center lg:justify-between lg:pr-12">
+          <p>© 2026 HomeSpace</p>
           <nav aria-label="Chính sách và sơ đồ trang web">
             <ul className="flex flex-wrap items-center gap-x-5 gap-y-1 sm:gap-x-6">
               {legalLinks.map(({ href, label }) => (

@@ -1,6 +1,7 @@
 "use client";
 
 import TransactionSafetyNotice from "@/components/payment/TransactionSafetyNotice";
+import SmartCaVideoGuide from "@/components/common/SmartCaVideoGuide";
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import Image from "next/image";
 import {
@@ -1147,6 +1148,7 @@ export default function RentalRequestModal({
           </div>
 
           <TransactionSafetyNotice kind="request" />
+          <SmartCaVideoGuide />
 
           {/* 10. FOOTER ACTIONS */}
           <label className="flex items-start gap-2 rounded-xl border p-3 text-xs leading-relaxed">

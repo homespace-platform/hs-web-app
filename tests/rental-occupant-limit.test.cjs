@@ -38,6 +38,7 @@ function modal(initial={}) {
   const es=val=>({__esModule:true,default:val});
   const resolve=name=>{
     if(name==='@/components/payment/TransactionSafetyNotice')return require("./helpers/transaction-safety.cjs");
+    if(name==='@/components/common/SmartCaVideoGuide')return es("video-guide");
     if(name==='@/components/common/PolicyDialog')return { PolicyNotice: ({ summary, children, text }) => require("react").createElement("div", null, summary, children, text), PolicyConsent: () => null };
     if(name==='react')return {...hooks,__esModule:true,default:hooks};
     if(name==='@/lib/rental-occupant-limit')return limits;
@@ -59,6 +60,7 @@ function modal(initial={}) {
     for(const child of React.Children.toArray(node.props?.children)){const result=find(predicate,child);if(result)return result;}return null;}
   render();
   return {render,requests,input:()=>find(n=>n.type==='input'&&n.props.placeholder?.startsWith('Nhập số người')),
+    guide:()=>find(n=>n.type==='video-guide'),
     plus:()=>find(n=>n.type==='button'&&n.props.title==='Tăng 1 người'),
     timers(){const jobs=[...timers];timers.clear();jobs.forEach(fn=>fn());render();},
     async settle(){await Promise.resolve();await Promise.resolve();render();}
@@ -66,6 +68,8 @@ function modal(initial={}) {
 }
 const quote={occupantLimit:4,depositAmount:100,effectiveMonthlyRent:100,predictableCharges:[],excludedCharges:[],
   motorbike:{allowed:false,available:0},car:{allowed:false,available:0}};
+
+test('the rental request shows the SmartCA guide before submission',()=>assert.ok(modal().guide()));
 
 test('real modal blocks rapid increments and manual overflow before the first quote returns',()=>{
   const app=modal();

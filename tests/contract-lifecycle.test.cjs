@@ -21,6 +21,7 @@ function load(source, lifecycle, namespace = false) {
   const mod = { exports: {} };
   const imports = name => name === "@/components/common/PolicyDialog" ? { PolicyNotice: ({ summary, children, text }) => require("react").createElement("div", null, summary, children, text), PolicyConsent: () => null }
     : name === "react" ? (lifecycle ? mockReact : React)
+    : name === "@/components/common/SmartCaVideoGuide" ? require("./helpers/ts-loader.cjs").loadTs("components/common/SmartCaVideoGuide.tsx")
     : name === "next/link" ? { default: ({ children, ...props }) => React.createElement("a", props, children) }
     : name === "next/image" ? { default: ({ unoptimized, ...props }) => React.createElement("img", props) }
     : name === "@/components/payment/TransactionSafetyNotice" ? require("./helpers/transaction-safety.cjs")

@@ -6,6 +6,28 @@ const path = require("node:path");
 const vm = require("node:vm");
 const ts = require("typescript");
 const React = require("react");
+const { loadTs } = require("./helpers/ts-loader.cjs");
+
+test("SmartCA guide only loads the supplied YouTube video while open and never submits the form", () => {
+  let playing = false, opened = false;
+  const ref = { current: { showModal() { opened = true; }, close() { opened = false; } } };
+  const Guide = loadTs("components/common/SmartCaVideoGuide.tsx", {
+    react: { useRef: () => ref, useState: () => [playing, value => { playing = value; }] },
+  }).default;
+  const get = type => find(Guide(), node => node.type === type);
+  assert.equal(get("iframe"), undefined);
+  assert.equal(get("button").props.type, "button");
+  get("button").props.onClick();
+  assert.ok(opened);
+  assert.equal(new URL(get("iframe").props.src).pathname, "/embed/KJhQlcER8og");
+  assert.equal(get("a").props.href, "https://youtu.be/KJhQlcER8og");
+  const close = find(Guide(), node => node.props?.["aria-label"] === "Đóng video");
+  assert.equal(close.props.type, "button");
+  close.props.onClick();
+  assert.equal(opened, false);
+  get("dialog").props.onClose();
+  assert.equal(get("iframe"), undefined);
+});
 
 const code = ts.transpileModule(fs.readFileSync(path.join(__dirname, "../components/contract/detail/SmartCaSignaturePanel.tsx"), "utf8"), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
@@ -40,6 +62,7 @@ function fixture(refreshSmartCaSignature) {
     } },
   };
   const imports = name => name === "react" ? hooks
+    : name === "@/components/common/SmartCaVideoGuide" ? { default: "video-guide" }
     : name === "@/services/contract.service" ? { contractService: { refreshSmartCaSignature } }
     : name === "sonner" ? { toast: { success() {}, info() {}, warning() {}, error() {} } }
     : name === "@/hooks/usePermission" ? { useFeatureGate: () => ({ allowed: true, title: undefined, guard: () => true }) }
@@ -52,11 +75,24 @@ function fixture(refreshSmartCaSignature) {
     patch(next) { props = { ...props, ...next }; },
     render(next = {}) { props = { ...props, ...next }; cursor = 0; effects = []; tree = mod.exports.default(props); effects.forEach(fn => fn()); return text(tree); },
     button(label) { return find(tree, n => n.type === "button" && text(n).includes(label)); },
+    guide() { return find(tree, n => n.type === "video-guide"); },
     timers,
     tick() { const callback = timers.values().next().value; assert.ok(callback, "a pending request must have a poll timer"); callback(); },
     unmount() { slots.forEach(slot => slot?.cleanup?.()); },
   };
 }
+
+test("guide is available before signing and during confirmation, without enabling a blocked signature", () => {
+  const f = fixture();
+  f.render();
+  assert.ok(f.guide());
+  f.render({ signingAllowed: false, state: signatureState(null) });
+  assert.ok(f.guide());
+  assert.ok(!f.button("Chọn chứng thư"));
+  f.render({ contract: { id: "contract", status: "ACTIVE" } });
+  assert.ok(!f.guide());
+  f.unmount();
+});
 
 for (const outcome of ["REJECTED", "EXPIRED", "CANCELLED"]) {
   test(`poll result ${outcome} reloads the contract, stops waiting and makes landlord signing available again`, async () => {

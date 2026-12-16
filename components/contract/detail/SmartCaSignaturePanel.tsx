@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CheckCircle2, Loader2, PenLine, RefreshCw, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
+import SmartCaVideoGuide from "@/components/common/SmartCaVideoGuide";
 import { contractService } from "@/services/contract.service";
 import type {
   CertificateOptionResponse,
@@ -131,15 +132,14 @@ export default function SmartCaSignaturePanel({ contract, state, isLandlord, isT
       <button type="button" onClick={() => void onUpdated().catch(() => toast.error("Chưa tải lại được hợp đồng."))} className="mt-2 text-xs font-semibold underline">Tải lại trạng thái hợp đồng</button>
     </section>;
   }
-  if (!signingAllowed && !pending) {
-    return <section className="rounded-xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-900">{blockedReason || "Chưa đủ điều kiện ký. Xem tiến trình nhận nhà phía trên."}</section>;
-  }
-
-  if (!myTurn && !pending) {
-    return <section className="rounded-2xl border border-sky-200 bg-sky-50 p-5 text-sm text-sky-900">
-      {isLandlord && contract.status === "TENANT_SIGNATURE_PENDING"
-        ? "Chủ nhà đã ký số. Đang chờ người thuê ký cùng bản PDF."
-        : "Hợp đồng đang chờ bên còn lại hoàn tất bước ký số."}
+  if (!pending && (!signingAllowed || !myTurn)) {
+    return <section className="space-y-3 rounded-2xl border border-sky-200 bg-sky-50 p-5 text-sm text-sky-900">
+      <p>{!signingAllowed
+        ? blockedReason || "Chưa đủ điều kiện ký. Xem tiến trình nhận nhà phía trên."
+        : isLandlord && contract.status === "TENANT_SIGNATURE_PENDING"
+          ? "Chủ nhà đã ký số. Đang chờ người thuê ký cùng bản PDF."
+          : "Hợp đồng đang chờ bên còn lại hoàn tất bước ký số."}</p>
+      <SmartCaVideoGuide />
     </section>;
   }
 
@@ -151,6 +151,7 @@ export default function SmartCaSignaturePanel({ contract, state, isLandlord, isT
         <p className="text-xs text-muted-foreground mt-1">Rà soát PDF trước khi gửi yêu cầu. Ứng dụng SmartCA xác nhận giao dịch; HomeSpace sẽ đóng gói và kiểm tra chữ ký trên PDF.</p>
       </div>
     </div>
+    <SmartCaVideoGuide />
     {pending ? <div className="rounded-xl border border-sky-200 bg-white p-4 space-y-2 text-sm">
       <p className="font-semibold">{current?.status === "PENDING_USER_CONFIRMATION" || current?.status === "CREATED"
         ? "Đang chờ bạn xác nhận trên ứng dụng VNPT SmartCA"

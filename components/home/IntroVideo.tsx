@@ -14,10 +14,7 @@ export default function IntroVideo() {
 
   useEffect(() => {
     // Lỗi tải có thể xảy ra trước khi React gắn onError (video render sẵn từ server).
-    const v = loopRef.current;
-    if (v && (v.error || v.networkState === HTMLMediaElement.NETWORK_NO_SOURCE)) {
-      setFailed(true);
-    }
+    if (loopRef.current?.error) setFailed(true);
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       loopRef.current?.pause();
     }

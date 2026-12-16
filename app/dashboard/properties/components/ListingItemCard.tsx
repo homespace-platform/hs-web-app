@@ -78,8 +78,8 @@ export default function ListingItemCard({
   const isRented = String(item.status || "").trim().toUpperCase() === "RENTED";
   const isRentedExternally = String(item.status || "").trim().toUpperCase() === "RENTED_EXTERNALLY";
   const isViolation = String(item.status || "").trim().toUpperCase() === "VIOLATION";
-  const canEdit = !isViolation && !isRentedExternally && String(item.status || "").trim().toUpperCase() !== "RESERVED";
-  const canDuplicate = !isViolation;
+  const canEdit = !isRentedExternally && String(item.status || "").trim().toUpperCase() !== "RESERVED";
+  const canDuplicate = !isViolation && item.operationalStatus !== "VIOLATION";
 
   const handleOpenDetail = () => {
     router.push(listingDetailPath(item));
@@ -232,7 +232,6 @@ export default function ListingItemCard({
               <span>Xem</span>
             </button>
 
-            {/* Chỉnh sửa (nếu không phải VIOLATION) */}
             {canEdit && (
               <button
                 type="button"
@@ -240,7 +239,7 @@ export default function ListingItemCard({
                 className="inline-flex items-center gap-1 rounded-xl border border-border px-3 py-1.5 text-xs font-semibold text-foreground hover:bg-muted transition-colors"
               >
                 <Edit className="h-3.5 w-3.5" />
-                <span>Sửa</span>
+                <span>{isViolation ? "Sửa và gửi duyệt lại" : "Sửa"}</span>
               </button>
             )}
 

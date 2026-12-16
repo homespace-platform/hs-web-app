@@ -197,7 +197,7 @@ function transport({ socketEnabled = true, pushFails = false } = {}) {
   const Component = load('components/notification/NotificationTransport.tsx', {
     ...popupMocks(notifications),
     react: runtime.hooks, 'next/link': Link, 'next/navigation': { usePathname: () => '/dashboard/properties' },
-    'lucide-react': icons, 'socket.io-client': { io: () => socket }, '@/hooks/usePermission': { useFeatureGate: () => ({ allowed: true, title: undefined, guard: () => true }), usePermission: () => true }, '@/lib/permissions': { PERMISSIONS: new Proxy({}, { get: (_, key) => key }) }, '@/features/auth/useAuth': { useAuth: () => auth },
+    'lucide-react': icons, 'socket.io-client': { io: () => socket }, '@/hooks/usePermission': { useFeatureGate: () => ({ allowed: true, title: undefined, guard: () => true }), usePermission: () => true }, '@/lib/permissions': load('lib/permissions.ts'), '@/features/auth/useAuth': { useAuth: () => auth },
     '@/lib/keycloak': { token: 'test-token', updateToken: async () => {} }, '@/services/notification.service': notifications,
     '@/services/notification-push.service': { startPush: callback => { pushCallback = callback; return pushFails ? Promise.reject(new Error('unsupported')) : Promise.resolve(() => { stopped++; }); } },
   }, { ...timers.globals, document, window, navigator: { serviceWorker: worker },
@@ -268,6 +268,7 @@ function ownerDetail() {
     react: runtime.hooks, 'next/link': Link, 'next/navigation': { useSearchParams: () => new URLSearchParams(search) },
     'lucide-react': icons, '@/hooks/usePermission': { useFeatureGate: () => ({ allowed: true, title: undefined, guard: () => true }), usePermission: () => true }, '@/lib/permissions': { PERMISSIONS: new Proxy({}, { get: (_, key) => key }) }, '@/features/auth/useAuth': { useAuth: () => auth },
     '@/components/rent/RentDetailView': Detail, '../components/ListingStatusActionMenu': nullComponent,
+    '@/components/common/BreadcrumbTitle': { useBreadcrumbTitle() {} },
     '../components/useListingNotifications': notificationHook,
     '@/services/listing.service': { getMyListingById(id) { const request = { ...deferred(), id }; requests.push(request); return request.promise; },
       getById() { assert.fail('owner requests must never fall back to public detail'); } },
@@ -291,10 +292,23 @@ test('owner detail supports all current states and displays rejection reasons wi
     const f = ownerDetail(); f.mount(); f.requests[0].resolve(f.detail({ status, statusReason: 'Moderation reason', editRejectionReason: 'Edit reason', pendingEditId: 'edit-1' })); await f.runtime.settle();
     const output = html(f.runtime); assert.match(output, /Owner listing/); assert.match(output, /Edit reason|Bản sửa/);
     if (['REJECTED', 'VIOLATION'].includes(status)) assert.match(output, /Moderation reason/);
-    assert.equal(output.includes('/dashboard/properties/upsert?id=listing-1'), !['VIOLATION', 'RENTED_EXTERNALLY'].includes(status));
+    assert.equal(output.includes('/dashboard/properties/listing-1/edit'), !['RESERVED', 'RENTED_EXTERNALLY'].includes(status));
+    if (status === 'VIOLATION') {
+      assert.match(output, /Sửa và gửi duyệt lại/);
+      assert.doesNotMatch(output, /duplicateFrom/);
+    }
     f.runtime.unmount();
   }
 });
+test('a pending correction can be edited again but not duplicated', async () => {
+  const f = ownerDetail(); f.mount();
+  f.requests[0].resolve(f.detail({ status: 'PENDING_REVIEW', operationalStatus: 'VIOLATION', pendingEditId: 'edit-1' }));
+  await f.runtime.settle();
+  assert.match(html(f.runtime), /listing-1\/edit/);
+  assert.doesNotMatch(html(f.runtime), /duplicateFrom/);
+  f.runtime.unmount();
+});
+
 test('missing, deleted, non-owned and mismatched listing IDs never render owner controls or call public fallback', async () => {
   const missing = ownerDetail(); missing.setId(null); missing.mount(); await missing.runtime.settle();
   assert.equal(missing.requests.length, 0); assert.match(html(missing.runtime), /Không tìm thấy mã bài đăng/); missing.runtime.unmount();

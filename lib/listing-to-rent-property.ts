@@ -226,6 +226,7 @@ export function toRentProperty(
     id: listing.id,
     slug: listing.slug ?? null,
     status: listing.status,
+    operationalStatus: detail?.operationalStatus,
     title: listing.title,
     description: listing.description ?? undefined,
     location: address?.display ?? [streetLine, wardName, provinceName].filter(Boolean).join(", "),

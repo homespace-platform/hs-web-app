@@ -12,6 +12,7 @@ export interface RentPropertyItem {
   slug?: string | null;
   ownerId?: string;
   status?: string;
+  operationalStatus?: string;
   title: string;
   description?: string;
   floor?: string;

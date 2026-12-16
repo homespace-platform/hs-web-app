@@ -797,17 +797,16 @@ export default function RentDetailView({
               {sidebarActions}
 
               <div className="pt-2 space-y-2">
-                {!["RENTED_EXTERNALLY", "RESERVED"].includes(String(property.status || "").trim().toUpperCase()) &&
-                  String(property.status || "").trim().toUpperCase() !== "VIOLATION" && (
+                {!["RENTED_EXTERNALLY", "RESERVED"].includes(String(property.status || "").trim().toUpperCase()) && (
                   <Link
                     href={`/dashboard/properties/${property.id}/edit`}
                     className={`w-full inline-flex items-center justify-center gap-2 rounded-xl bg-primary py-3 text-sm font-bold text-primary-foreground shadow-sm hover:bg-primary/90 transition-all active:scale-[0.98] ${focusRing}`}
                   >
                     <Edit className="w-4 h-4" />
-                    <span>Chỉnh sửa bài đăng</span>
+                    <span>{property.status === "VIOLATION" ? "Sửa và gửi duyệt lại" : "Chỉnh sửa bài đăng"}</span>
                   </Link>
                 )}
-                {String(property.status || "").trim().toUpperCase() !== "VIOLATION" && (
+                {String(property.status || "").trim().toUpperCase() !== "VIOLATION" && property.operationalStatus !== "VIOLATION" && (
                   <Link
                     href={`/dashboard/properties/new?duplicateFrom=${property.id}`}
                     className={`w-full inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-card py-3 text-sm font-bold text-foreground hover:bg-muted transition-all active:scale-[0.98] ${focusRing}`}

@@ -597,7 +597,7 @@ export default function ListingEditor({
 
           if (!active) return;
 
-          setLoadedListingStatus(detail.status);
+          setLoadedListingStatus(isEditMode && detail.operationalStatus === "VIOLATION" ? "VIOLATION" : detail.status);
           setLoadedPendingEdit(Boolean(detail.pendingEditId));
           setLoadedAvailableDate(isEditMode ? detail.availableFrom ?? null : null);
           setVehicleLimits({ maxMotorbikeCount: detail.maxMotorbikeCount ?? null, maxCarCount: detail.maxCarCount ?? null });
@@ -987,8 +987,11 @@ export default function ListingEditor({
     if (isSubmitting) return;
     if (!validateForReview()) return;
     const confirmed = await confirm({
-      title: "Xác nhận gửi?",
-      description: "Đây là nội dung sau khi chỉnh sửa; thay đổi chỉ có hiệu lực sau khi bạn lưu.",
+      title: loadedListingStatus === "VIOLATION" ? "Gửi lại tin đã chỉnh sửa?" : "Xác nhận gửi?",
+      description: loadedListingStatus === "VIOLATION"
+        ? (loadedPendingEdit ? "Bản mới sẽ thay thế toàn bộ bản sửa đang chờ duyệt. " : "") +
+          "Tin vẫn bị ẩn cho đến khi được duyệt. Nếu tin đã hết hạn, hệ thống sẽ giữ một lượt đăng và hoàn lại nếu bị từ chối."
+        : "Đây là nội dung sau khi chỉnh sửa; thay đổi chỉ có hiệu lực sau khi bạn lưu.",
       confirmLabel: "Xác nhận gửi",
       cancelLabel: "Quay lại chỉnh sửa",
     });
@@ -1198,7 +1201,9 @@ export default function ListingEditor({
 
       const successMessage =
         saved.pendingEditId
-          ? "Bản sửa đã gửi quản trị viên. Tin vẫn giữ trạng thái hiện tại."
+          ? loadedListingStatus === "VIOLATION"
+            ? "Đã gửi bản sửa. Tin vẫn ẩn trong khi chờ duyệt."
+            : "Bản sửa đã gửi quản trị viên. Tin vẫn giữ trạng thái hiện tại."
           : action === "SAVE_DRAFT"
           ? (isDuplicateMode ? "Đã lưu bản sao dưới dạng tin nháp" : "Đã lưu tin nháp")
           : isDuplicateMode
@@ -1629,7 +1634,8 @@ export default function ListingEditor({
             isSubmitting={isSubmitting}
             submittingAction={submittingAction}
             isEditing
-            requiresEditReview={loadedPendingEdit || ["PUBLISHED", "RESERVED", "RENTED", "HIDDEN", "EXPIRED"].includes(String(loadedListingStatus))}
+            violation={loadedListingStatus === "VIOLATION"}
+            requiresEditReview={loadedPendingEdit || ["PUBLISHED", "RESERVED", "RENTED", "HIDDEN", "EXPIRED", "VIOLATION"].includes(String(loadedListingStatus))}
           />
         ) : (
           <WizardActions

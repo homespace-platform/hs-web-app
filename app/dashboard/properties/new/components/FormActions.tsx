@@ -10,6 +10,7 @@ interface FormActionsProps {
   submittingAction?: ListingSubmissionAction | null;
   isEditing?: boolean;
   requiresEditReview?: boolean;
+  violation?: boolean;
 }
 
 export default function FormActions({
@@ -20,12 +21,14 @@ export default function FormActions({
   submittingAction = null,
   isEditing = false,
   requiresEditReview = false,
+  violation = false,
 }: FormActionsProps) {
   return (
     <div className="sticky bottom-4 z-20 flex flex-col gap-3 rounded-2xl border border-border bg-card/95 p-4 shadow-lg backdrop-blur-md sm:flex-row sm:items-center sm:justify-between">
       <div className="flex items-center gap-2 text-xs text-muted-foreground">
         <span>
-          {requiresEditReview ? "Admin duyệt nội dung mới. Trạng thái cho thuê tiếp tục theo hồ sơ hiện tại."
+          {violation ? "Hãy sửa nội dung vi phạm. Tin vẫn ẩn trong khi chờ duyệt."
+            : requiresEditReview ? "Admin duyệt nội dung mới. Trạng thái cho thuê tiếp tục theo hồ sơ hiện tại."
             : "Kiểm tra kỹ các thông tin trước khi lưu nháp hoặc gửi bài đăng để kiểm duyệt."}
         </span>
       </div>
@@ -74,7 +77,7 @@ export default function FormActions({
           ) : (
             <>
               <Send className="h-4 w-4" />
-              <span>{isEditing ? "Cập nhật & Gửi duyệt" : "Gửi duyệt"}</span>
+              <span>{violation ? "Gửi duyệt lại" : isEditing ? "Cập nhật & Gửi duyệt" : "Gửi duyệt"}</span>
             </>
           )}
         </button>

@@ -6,6 +6,7 @@ import Providers from "@/components/auth/Providers";
 import FloatingChatButton from "@/components/chat/FloatingChatButton";
 import ListingHoverPreviewProvider from "@/components/rent/ListingHoverPreviewProvider";
 import PrivacyNotice from "@/components/layout/PrivacyNotice";
+import ClickRipple from "@/components/common/ClickRipple";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -59,6 +60,7 @@ export default function RootLayout({
           <PrivacyNotice />
           <FloatingChatButton />
           <ListingHoverPreviewProvider />
+          <ClickRipple />
         </Providers>
       </body>
     </html>

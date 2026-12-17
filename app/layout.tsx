@@ -7,7 +7,6 @@ import FloatingChatButton from "@/components/chat/FloatingChatButton";
 import ListingHoverPreviewProvider from "@/components/rent/ListingHoverPreviewProvider";
 import PrivacyNotice from "@/components/layout/PrivacyNotice";
 import ClickRipple from "@/components/common/ClickRipple";
-import SmoothCursor from "@/components/common/SmoothCursor";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -62,7 +61,6 @@ export default function RootLayout({
           <FloatingChatButton />
           <ListingHoverPreviewProvider />
           <ClickRipple />
-          <SmoothCursor />
         </Providers>
       </body>
     </html>

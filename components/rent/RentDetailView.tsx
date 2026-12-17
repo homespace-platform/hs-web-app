@@ -207,6 +207,8 @@ export default function RentDetailView({
   const [quickMessage, setQuickMessage] = useState("");
   const [isBookingModalOpen, setIsBookingModalOpen] = useState(false);
   const [hasActiveBooking, setHasActiveBooking] = useState(false);
+  // Assume viewed until the server says otherwise, so the hint never flashes for people who already saw the place.
+  const [hasViewed, setHasViewed] = useState(true);
   const [isRentalModalOpen, setIsRentalModalOpen] = useState(false);
   const [isViewFirstNoticeOpen, setIsViewFirstNoticeOpen] = useState(false);
   const [activeRentalRequest, setActiveRentalRequest] = useState<RentalRequestResponse | null>(null);
@@ -243,6 +245,9 @@ export default function RentDetailView({
     }
   };
 
+  // Never viewed this listing and no viewing booked: suggest viewing first (a hint, never a block).
+  const needsViewFirst = !hasActiveBooking && !hasViewed;
+
   const startRentalRequest = () => {
     if (isOwner) {
       toast.info("Bạn là chủ bài đăng này, không thể tự gửi yêu cầu thuê.");
@@ -258,7 +263,7 @@ export default function RentDetailView({
       router,
       redirect: false,
       // No viewing booked yet: nudge the tenant to view first, but let them continue.
-      onAllowed: () => (hasActiveBooking ? setIsRentalModalOpen(true) : setIsViewFirstNoticeOpen(true)),
+      onAllowed: () => (needsViewFirst ? setIsViewFirstNoticeOpen(true) : setIsRentalModalOpen(true)),
     });
   };
 
@@ -294,6 +299,8 @@ export default function RentDetailView({
       appointmentService.getMyBookingByListing(property.id).then((b) => {
         setHasActiveBooking(Boolean(b && ["PENDING", "CONFIRMED"].includes(b.status)));
       }).catch(() => { });
+
+      appointmentService.hasViewedListing(property.id).then(setHasViewed);
 
       rentalRequestService.getMyRequestByListing(property.id).then((r) => {
         setActiveRentalRequest(r);
@@ -645,15 +652,22 @@ export default function RentDetailView({
                     Tin hiện không nhận yêu cầu thuê mới
                   </div>
                 ) : (
-                  <button
-                    type="button"
-                    onClick={startRentalRequest}
-                    className={`w-full inline-flex items-center justify-center gap-2 rounded-xl bg-primary py-3.5 px-4 text-sm font-bold text-primary-foreground shadow-md shadow-primary/20 hover:bg-primary/90 hover:shadow-lg transition-all cursor-pointer active:scale-[0.98] ${focusRing}`}
-                    title={rentalGate.title ?? "Gửi yêu cầu thuê nhà trực tiếp tới chủ nhà"}
-                  >
-                    <Home className="w-4 h-4" />
-                    <span>Yêu cầu thuê nhà</span>
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      onClick={startRentalRequest}
+                      className={`w-full inline-flex items-center justify-center gap-2 rounded-xl bg-primary py-3.5 px-4 text-sm font-bold text-primary-foreground shadow-md shadow-primary/20 hover:bg-primary/90 hover:shadow-lg transition-all cursor-pointer active:scale-[0.98] ${focusRing}`}
+                      title={rentalGate.title ?? "Gửi yêu cầu thuê nhà trực tiếp tới chủ nhà"}
+                    >
+                      <Home className="w-4 h-4" />
+                      <span>Yêu cầu thuê nhà</span>
+                    </button>
+                    {authenticated && !isOwner && !previewMode && needsViewFirst && (
+                      <p className="rounded-lg bg-amber-500/10 px-3 py-2 text-xs leading-relaxed text-amber-800 dark:text-amber-200">
+                        Bạn chưa xem nhà này. Nên <b>đặt lịch xem trước</b> để đảm bảo quyền lợi trước khi thuê và đặt cọc.
+                      </p>
+                    )}
+                  </>
                 )}
 
                 {/* 2. Hàng nút phụ: Đặt lịch xem (+ Thương lượng nếu tin cho phép) */}

@@ -84,6 +84,20 @@ const appointmentService = {
   },
 
   /**
+   * Khách đã từng đi xem xong bài này chưa (lịch COMPLETED). Lỗi thì coi như đã xem để không cảnh báo nhầm.
+   */
+  async hasViewedListing(listingId: string): Promise<boolean> {
+    try {
+      const response = await axiosClient.get<ApiResponse<boolean>>(
+        `/api/v1/appointments/my-bookings/viewed/${listingId}`
+      );
+      return response.data.result !== false;
+    } catch {
+      return true;
+    }
+  },
+
+  /**
    * Khách hàng gửi yêu cầu đổi lịch hẹn
    */
   async requestReschedule(

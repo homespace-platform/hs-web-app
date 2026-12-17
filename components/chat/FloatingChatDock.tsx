@@ -12,6 +12,7 @@ import {
   Pin,
   Plus,
   Sparkles,
+  Trash2,
   Users,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -74,6 +75,7 @@ export default function FloatingChatDock({ onClose }: FloatingChatDockProps) {
   const [isInitializingAi, setIsInitializingAi] = useState(true);
   const [loadingAiSessionId, setLoadingAiSessionId] = useState<string | null>(null);
   const [pendingAiSessionId, setPendingAiSessionId] = useState<string | null>(null);
+  const [deletingAiSessionId, setDeletingAiSessionId] = useState<string | null>(null);
   const [isCreatingAi, setIsCreatingAi] = useState(false);
   const [activeTarget, setActiveTarget] = useState<ActiveTarget>({ kind: "ai", id: null });
   const [mobileShowThread, setMobileShowThread] = useState(false);
@@ -223,6 +225,46 @@ export default function FloatingChatDock({ onClose }: FloatingChatDockProps) {
       if (ownerRef.current === requestOwner) setIsCreatingAi(false);
     }
   }, [ownerKey, isInitializingAi, isCreatingAi, authenticated, aiSessions, chatApi]);
+
+  const handleDeleteAiSession = useCallback(
+    async (sessionId: string) => {
+      if (!ownerKey || !authenticated || deletingAiSessionId || pendingAiSessionId === sessionId) return;
+      const requestOwner = ownerKey;
+      setDeletingAiSessionId(sessionId);
+      try {
+        await chatApi.deleteConversation(sessionId);
+        if (ownerRef.current !== requestOwner) return;
+        const remaining = aiSessions.filter((s) => s.id !== sessionId);
+        setAiSessions(remaining);
+        if (activeTarget.kind === "ai" && activeTarget.id === sessionId) {
+          const next = remaining[0] ?? null;
+          setActiveTarget({ kind: "ai", id: next?.id ?? null });
+          if (next && !next.messagesLoaded) {
+            void handleSelectAiSession(next.id);
+          }
+        }
+        toast.success("Đã xoá cuộc trò chuyện AI.");
+      } catch (error) {
+        if (ownerRef.current === requestOwner) {
+          toast.error(getApiErrorMessage(error, "Không xoá được cuộc trò chuyện AI."));
+        }
+      } finally {
+        if (ownerRef.current === requestOwner) {
+          setDeletingAiSessionId((cur) => (cur === sessionId ? null : cur));
+        }
+      }
+    },
+    [
+      activeTarget,
+      aiSessions,
+      authenticated,
+      chatApi,
+      deletingAiSessionId,
+      handleSelectAiSession,
+      ownerKey,
+      pendingAiSessionId,
+    ],
+  );
 
   const handleSendAiMessage = useCallback(
     async (sessionId: string, text: string) => {
@@ -420,9 +462,9 @@ export default function FloatingChatDock({ onClose }: FloatingChatDockProps) {
                 )}
               </div>
 
-              <div className="space-y-1">
+              <div className="max-h-[210px] space-y-0.5 overflow-y-auto overscroll-contain pr-0.5">
                 {isInitializingAi ? (
-                  <div className="flex items-center gap-2 rounded-xl px-2.5 py-2 text-xs text-muted-foreground">
+                  <div className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs text-muted-foreground">
                     <Loader2 className="size-3.5 animate-spin text-primary" />
                     <span>Đang tải trợ lý AI...</span>
                   </div>
@@ -430,64 +472,83 @@ export default function FloatingChatDock({ onClose }: FloatingChatDockProps) {
                   <button
                     type="button"
                     onClick={() => void handleSelectAiSession(null)}
-                    className={`flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors cursor-pointer ${
+                    className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors cursor-pointer ${
                       activeTarget.kind === "ai"
                         ? "bg-primary/10 text-primary ring-1 ring-primary/25"
                         : "hover:bg-muted/70 text-foreground"
                     }`}
                   >
-                    <div className="relative size-9 shrink-0 rounded-full border border-primary/25 bg-white p-1">
+                    <div className="relative size-6 shrink-0 rounded-full border border-primary/25 bg-white p-0.5">
                       <Image
                         src="/logo/ai/homespace-ai-logo-removebg.png"
                         alt="HomeSpace AI"
-                        width={28}
-                        height={28}
+                        width={20}
+                        height={20}
                         className="h-full w-full object-contain"
                         unoptimized
                       />
-                      <span className="absolute bottom-0 right-0 size-2 rounded-full bg-emerald-500 ring-2 ring-card" />
+                      <span className="absolute -bottom-0.5 -right-0.5 size-1.5 rounded-full bg-emerald-500 ring-1 ring-card" />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-xs font-bold">HomeSpace Assistant AI</p>
-                      <p className="truncate text-[11px] text-muted-foreground">Bắt đầu hỏi tìm nhà, phí...</p>
+                      <p className="truncate text-xs font-semibold">HomeSpace AI</p>
                     </div>
                   </button>
                 ) : (
                   aiSessions.map((session) => {
                     const isSelected = activeTarget.kind === "ai" && activeTarget.id === session.id;
-                    const lastMsg = session.messages[session.messages.length - 1];
+                    const isDeleting = deletingAiSessionId === session.id;
                     return (
-                      <button
+                      <div
                         key={session.id}
-                        type="button"
+                        role="button"
+                        tabIndex={0}
                         onClick={() => void handleSelectAiSession(session.id)}
-                        className={`flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors cursor-pointer ${
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            void handleSelectAiSession(session.id);
+                          }
+                        }}
+                        className={`group flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors cursor-pointer ${
                           isSelected
                             ? "bg-primary/10 text-primary ring-1 ring-primary/25"
                             : "hover:bg-muted/70 text-foreground"
                         }`}
                       >
-                        <div className="relative size-9 shrink-0 rounded-full border border-primary/25 bg-white p-1">
+                        <div className="relative size-5 shrink-0 rounded-full border border-primary/20 bg-white p-0.5">
                           <Image
                             src="/logo/ai/homespace-ai-logo-removebg.png"
                             alt="HomeSpace AI"
-                            width={28}
-                            height={28}
+                            width={16}
+                            height={16}
                             className="h-full w-full object-contain"
                             unoptimized
                           />
-                          <span className="absolute bottom-0 right-0 size-2 rounded-full bg-emerald-500 ring-2 ring-card" />
                         </div>
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-1">
-                            <p className="truncate text-xs font-bold flex-1">{session.title || "HomeSpace AI"}</p>
-                            {session.isPinned && <Pin className="size-3 shrink-0 text-primary/70" />}
-                          </div>
-                          <p className="truncate text-[11px] text-muted-foreground">
-                            {lastMsg?.content || "Trợ lý tìm phòng & tư vấn"}
-                          </p>
-                        </div>
-                      </button>
+                        <p className="min-w-0 flex-1 truncate text-xs font-medium">
+                          {session.title || "HomeSpace AI"}
+                        </p>
+                        {session.isPinned && <Pin className="size-3 shrink-0 text-primary/70" />}
+                        {authenticated && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void handleDeleteAiSession(session.id);
+                            }}
+                            disabled={Boolean(deletingAiSessionId) || pendingAiSessionId === session.id}
+                            aria-label={`Xoá cuộc trò chuyện ${session.title || "HomeSpace AI"}`}
+                            title="Xoá cuộc trò chuyện"
+                            className="shrink-0 rounded p-0.5 text-muted-foreground/70 opacity-70 transition-colors hover:bg-destructive/10 hover:text-destructive group-hover:opacity-100 disabled:opacity-40 cursor-pointer"
+                          >
+                            {isDeleting ? (
+                              <Loader2 className="size-3 animate-spin" />
+                            ) : (
+                              <Trash2 className="size-3" />
+                            )}
+                          </button>
+                        )}
+                      </div>
                     );
                   })
                 )}

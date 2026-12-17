@@ -1,7 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { BadgeCheck, LoaderCircle } from "lucide-react";
+import { BadgeCheck, Eye, EyeOff, LoaderCircle } from "lucide-react";
+import { toast } from "sonner";
+import { useOtpGate } from "@/hooks/useOtpGate";
+import { getApiErrorMessage } from "@/utils/apiError";
 import kycService from "@/services/kyc.service";
 import type { KycVerifiedDetails } from "@/types/kyc.type";
 
@@ -21,6 +24,8 @@ const checks: { key: keyof KycVerifiedDetails; label: string }[] = [
   { key: "faceNotCovered", label: "Khuôn mặt không bị che" },
 ];
 
+const maskId = (id?: string | null) => (id && id.length > 6 ? `${id.slice(0, 3)}••••••${id.slice(-3)}` : id ? "••••••" : null);
+
 export default function KycVerifiedDetailsPanel({ cccd, verified }: {
   cccd?: string | null;
   verified: boolean;
@@ -28,6 +33,35 @@ export default function KycVerifiedDetailsPanel({ cccd, verified }: {
   const [details, setDetails] = useState<KycVerifiedDetails | null>(null);
   const [loading, setLoading] = useState(verified);
   const [error, setError] = useState(false);
+  const [unlocked, setUnlocked] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const { withGrant, lock, dialog } = useOtpGate();
+
+  // Personal fields stay masked until the user proves access with an email code; re-lock after 5 minutes.
+  useEffect(() => {
+    if (!unlocked) return;
+    const timer = setTimeout(() => void hide(), 5 * 60_000);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [unlocked]);
+
+  async function reveal() {
+    setBusy(true);
+    try {
+      const full = await withGrant(grant => kycService.getVerifiedDetails(grant));
+      if (full) { setDetails(full); setUnlocked(true); }
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, "Không thể hiển thị thông tin."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function hide() {
+    lock();
+    setUnlocked(false);
+    try { setDetails(await kycService.getVerifiedDetails()); } catch { /* keep the masked copy we already had */ }
+  }
 
   useEffect(() => {
     if (!verified) return;
@@ -52,13 +86,23 @@ export default function KycVerifiedDetailsPanel({ cccd, verified }: {
 
   return <section className="rounded-2xl border border-border bg-card p-4 shadow-2xs sm:p-5 space-y-4">
     <div>
-      <h3 className="flex items-center gap-2 text-sm font-bold text-foreground"><BadgeCheck className="h-4 w-4 text-primary" />Thông tin xác thực KYC</h3>
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="flex items-center gap-2 text-sm font-bold text-foreground"><BadgeCheck className="h-4 w-4 text-primary" />Thông tin xác thực KYC</h3>
+        {details && <button
+          type="button"
+          onClick={() => void (unlocked ? hide() : reveal())}
+          disabled={busy}
+          aria-label={unlocked ? "Ẩn thông tin" : "Hiện thông tin (cần mã OTP qua email)"}
+          title={unlocked ? "Ẩn thông tin" : "Hiện thông tin (cần mã OTP qua email)"}
+          className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-50"
+        >{busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : unlocked ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</button>}
+      </div>
       <p className="mt-1 text-xs text-muted-foreground">Kết quả do hệ thống xác nhận; các trường này không chỉnh sửa trong hồ sơ cá nhân.</p>
     </div>
     <div className="grid gap-3 sm:grid-cols-2">
       <div className="rounded-xl border border-border bg-muted/40 px-3.5 py-2.5">
         <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">CCCD</p>
-        <p className="mt-1 font-mono text-xs text-foreground">{details?.cccd || cccd || "Chưa có số CCCD"}</p>
+        <p className="mt-1 font-mono text-xs text-foreground">{details?.cccd || maskId(cccd) || "Chưa có số CCCD"}</p>
       </div>
       {fields.map(([label, value]) => <div key={label} className="rounded-xl border border-border bg-muted/40 px-3.5 py-2.5">
         <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{label}</p>
@@ -82,5 +126,6 @@ export default function KycVerifiedDetailsPanel({ cccd, verified }: {
         })}
       </div>
     </div>}
+  {dialog}
   </section>;
 }

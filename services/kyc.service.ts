@@ -1,4 +1,5 @@
 import axiosClient from "@/lib/axios-client";
+const OTP_GRANT_HEADER = "X-Otp-Grant";
 import type { ApiResponse } from "@/types/api.type";
 import type { KycStatusResponse, KycVerifiedDetails, VnptKycSession, VnptKycStep } from "@/types/kyc.type";
 
@@ -22,9 +23,11 @@ const kycService = {
     return response.data.result!;
   },
 
-  async getVerifiedDetails(): Promise<KycVerifiedDetails | null> {
+  /** Personal fields come back masked unless a valid OTP grant is sent. */
+  async getVerifiedDetails(otpGrant?: string): Promise<KycVerifiedDetails | null> {
     const response = await axiosClient.get<ApiResponse<KycVerifiedDetails | null>>(
-      "/api/v1/users/me/kyc/details"
+      "/api/v1/users/me/kyc/details",
+      otpGrant ? { headers: { [OTP_GRANT_HEADER]: otpGrant } } : undefined
     );
     return response.data.result ?? null;
   },

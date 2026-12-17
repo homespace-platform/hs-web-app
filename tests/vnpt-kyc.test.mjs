@@ -137,13 +137,15 @@ test('a pending VNPT session can be cancelled using the backend result',async()=
 test('verified KYC panel shows CCCD and vendor checks from the owner-only API',async()=>{
  const runtime=hookRuntime(),calls=[];
  const Component=load('components/settings/KycVerifiedDetailsPanel.tsx',{
-  react:runtime.hooks,'lucide-react':icons,
+  react:runtime.hooks,'lucide-react':icons,sonner:{toast:{error(){}}},
+  '@/hooks/useOtpGate':{useOtpGate:()=>({withGrant:async run=>run('grant'),lock(){},dialog:null})},
+  '@/utils/apiError':{getApiErrorMessage:(_e,fallback)=>fallback},
   '@/services/kyc.service':{__esModule:true,default:{getVerifiedDetails:async()=>{calls.push('details');return{cccd:'001234567890',fullName:'NGUYEN VAN A',faceMatchPercent:97.654,documentValid:true,eyesOpen:false};}}},
  }).default;
  runtime.mount(Component,{cccd:'001234567890',verified:true});await runtime.settle();
  assert.deepEqual(calls,['details']);assert.match(html(runtime),/Thông tin xác thực KYC/);
  assert.match(html(runtime),/001234567890/);assert.match(html(runtime),/97.65%/);
- assert.match(html(runtime),/Khuôn mặt hợp lệ|Mắt mở/);assert.match(html(runtime),/Không đạt/);
+ assert.match(html(runtime),/Khuôn mặt hợp lệ|Mắt mở/);assert.match(html(runtime),/Không đạt/);assert.match(html(runtime),/Hiện thông tin \(cần mã OTP qua email\)/);
  runtime.unmount();
 });
 

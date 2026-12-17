@@ -1,4 +1,5 @@
 import axiosClient from "@/lib/axios-client";
+const OTP_GRANT_HEADER = "X-Otp-Grant";
 import type { ApiResponse } from "@/types/api.type";
 import type {
   Bank,
@@ -49,9 +50,10 @@ export const bankAccountService = {
   },
 
   /** Owner-only: returns the full (unmasked) account number. Never cache or log the result. */
-  async revealBankAccount(id: string): Promise<BankAccount> {
+  async revealBankAccount(id: string, otpGrant: string): Promise<BankAccount> {
     const response = await axiosClient.get<ApiResponse<BankAccount>>(
-      `/api/v1/bank-accounts/${encodeURIComponent(id)}/reveal`
+      `/api/v1/bank-accounts/${encodeURIComponent(id)}/reveal`,
+      { headers: { [OTP_GRANT_HEADER]: otpGrant } }
     );
     return response.data.result!;
   },

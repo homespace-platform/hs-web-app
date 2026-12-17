@@ -18,6 +18,7 @@ import {
   X,
 } from "lucide-react";
 import bankAccountService from "@/services/bank-account.service";
+import { useOtpGate } from "@/hooks/useOtpGate";
 import type { Bank, BankAccount, BankAccountRequest } from "@/types/bank-account.type";
 import { useBanks } from "@/hooks/useBanks";
 import { PolicyNotice } from "@/components/common/PolicyDialog";
@@ -38,6 +39,7 @@ function getErrorMessage(error: unknown, fallback: string) {
 
 export default function BankAccountsSection() {
   const dispatch = useAppDispatch();
+  const { withGrant, dialog: otpDialog } = useOtpGate();
   const [accounts, setAccounts] = useState<BankAccount[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -103,8 +105,9 @@ export default function BankAccountsSection() {
     setLoadingEdit(true);
     setShowAddModal(true);
     try {
-      const full = await bankAccountService.revealBankAccount(acc.id);
+      const full = await withGrant(grant => bankAccountService.revealBankAccount(acc.id, grant));
       if (token !== editReq.current) return;
+      if (!full) { closeModal(); return; }
       setExtraBank({ bin: full.bankBin, code: full.bankCode, name: full.bankName, shortName: full.bankCode, logo: null });
       setSelectedBin(full.bankBin);
       setAccountNumber(full.accountNumber);
@@ -126,7 +129,8 @@ export default function BankAccountsSection() {
     }
     setRevealingId(id);
     try {
-      const full = await bankAccountService.revealBankAccount(id);
+      const full = await withGrant(grant => bankAccountService.revealBankAccount(id, grant));
+      if (!full) return;
       hideNumber();
       setRevealed({ id, number: full.accountNumber });
       revealTimer.current = setTimeout(hideNumber, 30000);
@@ -562,6 +566,7 @@ export default function BankAccountsSection() {
           </div>,
           document.body,
         )}
+      {otpDialog}
     </div>
   );
 }

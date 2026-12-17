@@ -44,6 +44,7 @@ import { getRentDetailSections } from "@/lib/rent-detail-sections";
 import BookingAppointmentModal from "@/components/appointment/BookingAppointmentModal";
 import appointmentService from "@/services/appointment.service";
 import RentalRequestModal from "@/components/rental-request/RentalRequestModal";
+import ViewFirstNoticeModal from "@/components/rent/ViewFirstNoticeModal";
 import rentalRequestService from "@/services/rental-request.service";
 import type { RentalRequestResponse } from "@/types/rental-request.type";
 import type { DepositType, ListingAddressResponse, ListingDetailResponse } from "@/types/listing.type";
@@ -207,6 +208,7 @@ export default function RentDetailView({
   const [isBookingModalOpen, setIsBookingModalOpen] = useState(false);
   const [hasActiveBooking, setHasActiveBooking] = useState(false);
   const [isRentalModalOpen, setIsRentalModalOpen] = useState(false);
+  const [isViewFirstNoticeOpen, setIsViewFirstNoticeOpen] = useState(false);
   const [activeRentalRequest, setActiveRentalRequest] = useState<RentalRequestResponse | null>(null);
 
   const [isNegotiationOpen, setIsNegotiationOpen] = useState(false);
@@ -255,8 +257,15 @@ export default function RentDetailView({
     requireKyc(profile, {
       router,
       redirect: false,
-      onAllowed: () => setIsRentalModalOpen(true),
+      // No viewing booked yet: nudge the tenant to view first, but let them continue.
+      onAllowed: () => (hasActiveBooking ? setIsRentalModalOpen(true) : setIsViewFirstNoticeOpen(true)),
     });
+  };
+
+  const bookViewingFirst = () => {
+    setIsViewFirstNoticeOpen(false);
+    if (!bookGate.guard()) return;
+    requireKyc(profile, { router, redirect: false, onAllowed: () => setIsBookingModalOpen(true) });
   };
 
   // From an accepted price proposal: ?action=rental-request opens the request form once, after the profile is known.
@@ -1109,6 +1118,14 @@ export default function RentDetailView({
             listingThumbnail={property.images?.[0] || null}
             ownerId={property.ownerId || property.landlord?.id}
           />
+
+          {isViewFirstNoticeOpen && (
+            <ViewFirstNoticeModal
+              onBook={bookViewingFirst}
+              onContinue={() => { setIsViewFirstNoticeOpen(false); setIsRentalModalOpen(true); }}
+              onClose={() => setIsViewFirstNoticeOpen(false)}
+            />
+          )}
 
           {/* Modal Gửi yêu cầu thuê nhà */}
           <RentalRequestModal

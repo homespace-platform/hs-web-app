@@ -43,5 +43,19 @@ describe("pasted news images", () => {
     assert.equal(readPastedNewsImage("&lt;img src=&quot;https://vnecdn.net.example.org/news.png&quot;&gt;"), null);
     assert.equal(readPastedNewsImage("&lt;img src=&quot;http://vcdn1-kinhdoanh.vnecdn.net/news.png&quot;&gt;"), null);
     assert.equal(readPastedNewsImage("Caption &lt;img src=&quot;https://vcdn1-kinhdoanh.vnecdn.net/news.png&quot;&gt;"), null);
+    assert.equal(readPastedNewsImage("&lt;img src=&quot;https://homespace.id.vn.example.org/banner.png&quot;&gt;"), null);
+  });
+
+  it("renders standalone HomeSpace banners saved by the admin editor", () => {
+    assert.deepEqual(
+      readPastedNewsImage(
+        "&lt;img src=&quot;https://www.homespace.id.vn/banner/banner-01.png&quot; alt=&quot;PropTech Blockchain &amp;amp; AI&quot;&gt;",
+      ),
+      { src: "https://www.homespace.id.vn/banner/banner-01.png", alt: "PropTech Blockchain & AI" },
+    );
+    assert.equal(
+      readPastedNewsImage("&lt;img src=&quot;https://homespace.id.vn/banner/banner-02.png&quot;&gt;")?.src,
+      "https://homespace.id.vn/banner/banner-02.png",
+    );
   });
 });

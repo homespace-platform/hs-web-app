@@ -43,8 +43,9 @@ export function readPastedNewsImage(value: string | null | undefined) {
 
   try {
     const url = new URL(src);
-    // Pasted VnExpress images are loaded directly by the browser from the publisher CDN.
-    if (url.protocol !== "https:" || !url.hostname.endsWith(".vnecdn.net") ||
+    const trustedHost = url.hostname === "homespace.id.vn" ||
+      url.hostname === "www.homespace.id.vn" || url.hostname.endsWith(".vnecdn.net");
+    if (url.protocol !== "https:" || !trustedHost ||
         url.username || url.password || url.port) {
       return null;
     }

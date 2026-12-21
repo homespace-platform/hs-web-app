@@ -5,7 +5,7 @@ import type { PublicNewsResponse, PublicNewsSummary } from "@/types/news.type";
 const baseUrl = "";
 
 const newsService = {
-  async list(params: { page?: number; size?: number; category?: string; keyword?: string } = {}) {
+  async list(params: { page?: number; size?: number; category?: string; keyword?: string; sort?: "publishedAt,desc" } = {}) {
     const response = await axios.get<PageResponse<PublicNewsSummary>>(
       `${baseUrl}/api/v1/public/news`, { params },
     );

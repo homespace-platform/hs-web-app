@@ -25,27 +25,32 @@ interface NewsDetailProps {
 }
 
 export default function NewsDetailClient({ params }: NewsDetailProps) {
-  const resolvedParams = use(params);
+  const { slug } = use(params);
   const [copied, setCopied] = useState(false);
   const [article, setArticle] = useState<NewsArticle | null>(null);
   const [relatedArticles, setRelatedArticles] = useState<NewsArticle[]>([]);
   const recordedViewSlug = useRef<string | null>(null);
 
   useEffect(() => {
-    newsService.getBySlug(resolvedParams.slug).then((response) => {
+    let active = true;
+    newsService.getBySlug(slug).then((response) => {
+      if (!active) return;
       setArticle(toArticle(response));
-      if (recordedViewSlug.current !== resolvedParams.slug) {
-        recordedViewSlug.current = resolvedParams.slug;
-        void newsService.recordView(resolvedParams.slug).then(({ views }) => {
-          setArticle((current) => current ? { ...current, views } : current);
-        });
+      setRelatedArticles([]);
+      if (recordedViewSlug.current !== slug) {
+        recordedViewSlug.current = slug;
+        void newsService.recordView(slug).then(({ views }) => {
+          if (active) setArticle((current) => current ? { ...current, views } : current);
+        }, () => undefined);
       }
-      return newsService.list({ size: 4, category: response.category });
-    }).then((response) => {
-      if (!response) return;
-      setRelatedArticles(response.result.filter((item) => item.slug !== resolvedParams.slug).slice(0, 3).map(toArticle));
-    }).catch(() => setArticle(null));
-  }, [resolvedParams.slug]);
+      void newsService.list({ size: 4, sort: "publishedAt,desc" }).then(({ result }) => {
+        if (active) setRelatedArticles(result.filter((item) => item.slug !== slug).slice(0, 3).map(toArticle));
+      }, () => undefined);
+    }).catch(() => {
+      if (active) setArticle(null);
+    });
+    return () => { active = false; };
+  }, [slug]);
 
   const handleShare = async () => {
     if (typeof window !== "undefined") {
@@ -225,16 +230,18 @@ export default function NewsDetailClient({ params }: NewsDetailProps) {
           </div>
 
           {/* Related Articles */}
-          <div className="mt-14 pt-10 border-t border-border">
-            <h3 className="font-heading font-extrabold text-xl text-foreground mb-6">
-              Bài viết liên quan
-            </h3>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
-              {relatedArticles.map((rel) => (
-                <NewsCard key={rel.id} article={rel} />
-              ))}
+          {relatedArticles.length > 0 && (
+            <div className="mt-14 pt-10 border-t border-border">
+              <h3 className="font-heading font-extrabold text-xl text-foreground mb-6">
+                Bài viết liên quan
+              </h3>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
+                {relatedArticles.map((rel) => (
+                  <NewsCard key={rel.id} article={rel} />
+                ))}
+              </div>
             </div>
-          </div>
+          )}
         </article>
       </main>
 

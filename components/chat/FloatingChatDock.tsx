@@ -24,6 +24,7 @@ import { useAuth } from "@/features/auth/useAuth";
 import { aiService, guestAiService } from "@/services/ai.service";
 import { aiConversationHref, toAiSession } from "@/lib/ai-conversation";
 import { chatConversationUrl, listingToAttach } from "@/lib/chat-demo-state";
+import { handleAssistantPause, useAssistantNotice } from "@/lib/assistant-status";
 import { guestChatState, isGuestLoginRequired } from "@/lib/guest-ai-session";
 import { getApiErrorMessage } from "@/utils/apiError";
 import type { AiChatSession, ChatMessage } from "@/types/chat.type";
@@ -71,6 +72,7 @@ export default function FloatingChatDock({ onClose }: FloatingChatDockProps) {
     manageMessage,
   } = useChatDemo();
 
+  const assistantNotice = useAssistantNotice();
   const [aiSessions, setAiSessions] = useState<AiChatSession[]>([]);
   const [isInitializingAi, setIsInitializingAi] = useState(true);
   const [loadingAiSessionId, setLoadingAiSessionId] = useState<string | null>(null);
@@ -333,7 +335,7 @@ export default function FloatingChatDock({ onClose }: FloatingChatDockProps) {
         );
       } catch (error) {
         if (ownerRef.current !== requestOwner) return;
-        if (isGuestLoginRequired(error)) {
+        if (handleAssistantPause(error) || isGuestLoginRequired(error)) {
           setAiSessions((prev) =>
             prev.map((s) =>
               s.id === targetSessionId ? { ...s, messages: s.messages.filter((m) => m.id !== userMsg.id) } : s,
@@ -452,7 +454,7 @@ export default function FloatingChatDock({ onClose }: FloatingChatDockProps) {
                   <button
                     type="button"
                     onClick={() => void handleCreateNewAiSession()}
-                    disabled={isCreatingAi || isInitializingAi}
+                    disabled={!!assistantNotice || isCreatingAi || isInitializingAi}
                     className="inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-[11px] font-semibold text-primary hover:bg-primary/10 disabled:opacity-50 cursor-pointer"
                     title="Tạo cuộc trò chuyện AI mới"
                   >
@@ -462,6 +464,7 @@ export default function FloatingChatDock({ onClose }: FloatingChatDockProps) {
                 )}
               </div>
 
+              {assistantNotice && <p role="status" className="px-2 py-2 text-xs md:hidden">{assistantNotice}</p>}
               <div className="max-h-[210px] space-y-0.5 overflow-y-auto overscroll-contain pr-0.5">
                 {isInitializingAi ? (
                   <div className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs text-muted-foreground">
@@ -487,7 +490,7 @@ export default function FloatingChatDock({ onClose }: FloatingChatDockProps) {
                         className="h-full w-full object-contain"
                         unoptimized
                       />
-                      <span className="absolute -bottom-0.5 -right-0.5 size-1.5 rounded-full bg-emerald-500 ring-1 ring-card" />
+                      {!assistantNotice && <span className="absolute -bottom-0.5 -right-0.5 size-1.5 rounded-full bg-emerald-500 ring-1 ring-card" />}
                     </div>
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-xs font-semibold">HomeSpace AI</p>
@@ -690,7 +693,7 @@ export default function FloatingChatDock({ onClose }: FloatingChatDockProps) {
             <div className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center text-muted-foreground">
               <MessageSquare className="size-8 opacity-40" />
               <p className="text-sm font-medium text-foreground">Chọn một cuộc trò chuyện để bắt đầu</p>
-              <p className="text-xs">Bạn có thể hỏi Trợ lý AI hoặc nhắn tin trực tiếp với người dùng khác.</p>
+              <p className="text-xs">{assistantNotice ?? "Bạn có thể hỏi Trợ lý AI hoặc nhắn tin trực tiếp với người dùng khác."}</p>
             </div>
           )}
         </div>

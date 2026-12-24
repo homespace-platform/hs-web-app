@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useRef, useEffect, useMemo } from "react";
+import { useAssistantNotice } from "@/lib/assistant-status";
 import Image from "next/image";
 import {
   ArrowLeft,
@@ -74,6 +75,7 @@ export default function AiChatWindow({
   isVisible = true,
   showSuggestionBar = true,
 }: AiChatWindowProps) {
+  const assistantNotice = useAssistantNotice();
   const [inputText, setInputText] = useState(initialDraft);
   const [copiedMessageId, setCopiedMessageId] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -110,7 +112,7 @@ export default function AiChatWindow({
   const handleSend = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     const trimmed = inputText.trim();
-    if (!trimmed || isSending || isLoadingHistory) return;
+    if (assistantNotice || !trimmed || isSending || isLoadingHistory) return;
 
     const targetSessionId = session?.id || "";
     onSendMessage(targetSessionId, trimmed);
@@ -144,7 +146,7 @@ export default function AiChatWindow({
 
   return (
     <div className={`flex min-w-0 flex-col bg-background overflow-hidden ${size === "compact" ? "w-full" : "flex-1 min-h-0 h-full"}`}>
-      {isGuest && <GuestAiLoginDialog />}
+      {isGuest && !assistantNotice && <GuestAiLoginDialog />}
       {/* 1. Header */}
       <div className={`${mini ? "min-h-13 px-3 py-1.5" : "min-h-16 px-3 py-2 sm:px-4"} gap-2 border-b border-border flex items-center justify-between bg-card/80 backdrop-blur-sm shrink-0 z-10`}>
         <div className="flex items-center gap-2 sm:gap-3 min-w-0">
@@ -182,7 +184,7 @@ export default function AiChatWindow({
                 unoptimized
               />
             </div>
-            <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full border-2 border-card bg-emerald-500" />
+            {!assistantNotice && <span className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full border-2 border-card bg-emerald-500" />}
           </div>
 
           {/* AI Info */}
@@ -192,10 +194,10 @@ export default function AiChatWindow({
                 HomeSpace Assistant AI
               </span>
             </div>
-            <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium flex items-center gap-1 min-w-0">
+            {!assistantNotice && <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium flex items-center gap-1 min-w-0">
               <span className="w-1.5 h-1.5 shrink-0 rounded-full bg-emerald-500 animate-pulse" />
               <span className="truncate">{isAdmin ? "Trợ lý quản trị Homespace AI" : "Trợ lý Homespace AI"}</span>
-            </span>
+            </span>}
           </div>
         </div>
 
@@ -232,7 +234,7 @@ export default function AiChatWindow({
         ) : (
           <div className={`space-y-4 pb-4 ${compact ? "max-w-3xl mx-auto" : pageColumn}`}>
             {/* Local greeting: not persisted or sent to the model as evidence. */}
-            <div className="flex gap-3 justify-start" data-ai-greeting="">
+            {!assistantNotice && <div className="flex gap-3 justify-start" data-ai-greeting="">
               <div className="w-8 h-8 rounded-full bg-white border border-primary/25 p-1 shrink-0 shadow-2xs flex items-center justify-center mt-0.5">
                 <Image src="/logo/ai/homespace-ai-logo-removebg.png" alt="HomeSpace AI" width={24} height={24} className="w-full h-full object-contain" unoptimized />
               </div>
@@ -240,9 +242,9 @@ export default function AiChatWindow({
                 <p className="font-semibold">{!isGuest && customerName?.trim() ? `Xin chào, ${customerName.trim()}!` : "Chào bạn!"} Rất vui được đồng hành cùng bạn tại HomeSpace.</p>
                 <p className="mt-2">Mình có thể giúp bạn tìm nơi ở phù hợp hoặc giải đáp về HomeSpace. Bạn cứ chia sẻ khu vực, ngân sách và những tiện ích bạn mong muốn nhé!</p>
               </div>
-            </div>
+            </div>}
             {/* Full chat page shows topics in the sidebar "Gợi ý" instead. */}
-            {isNewSession && compact && <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pl-11 text-left">
+            {!assistantNotice && isNewSession && compact && <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pl-11 text-left">
               {AI_QUICK_TOPICS.map((topic) => (
                 <button
                   key={topic.id}
@@ -368,7 +370,7 @@ export default function AiChatWindow({
       </div>
 
       {/* 3. Quick Suggestions Chips Bar */}
-      {showSuggestionBar && questions.length > 0 && <div className="shrink-0 border-t border-border/60 bg-muted/20" aria-label="Câu hỏi gợi ý tiếp theo">
+      {!assistantNotice && showSuggestionBar && questions.length > 0 && <div className="shrink-0 border-t border-border/60 bg-muted/20" aria-label="Câu hỏi gợi ý tiếp theo">
         <div className={`flex flex-wrap items-center gap-1.5 py-2 ${compact ? "px-3 sm:px-4" : pageColumn}`}>
         <span className="text-[11px] text-muted-foreground font-medium shrink-0 flex items-center gap-1 pl-1">
           <span>Bạn có thể hỏi tiếp:</span>
@@ -390,7 +392,9 @@ export default function AiChatWindow({
 
       {/* 4. Bottom Message Input Bar */}
       <div className="shrink-0 border-t border-border bg-card">
-        <form onSubmit={handleSend} className={`flex flex-col gap-1.5 ${mini ? "p-2.5" : compact ? "py-3 sm:py-4 px-3 sm:px-4" : `py-3 sm:py-4 ${pageColumn}`}`}>
+        {assistantNotice ? (
+          <p role="status" className="bg-muted/60 px-4 py-3 text-center text-sm leading-relaxed text-foreground">{assistantNotice}</p>
+        ) : <form onSubmit={handleSend} className={`flex flex-col gap-1.5 ${mini ? "p-2.5" : compact ? "py-3 sm:py-4 px-3 sm:px-4" : `py-3 sm:py-4 ${pageColumn}`}`}>
           <div className="flex items-center gap-2 bg-muted/50 focus-within:bg-background border border-border focus-within:border-primary/50 rounded-2xl px-3 py-1.5 shadow-2xs transition-all">
             <input
               ref={inputRef}
@@ -418,7 +422,7 @@ export default function AiChatWindow({
               <Send className="w-4 h-4" />
             </button>
           </div>
-        </form>
+        </form>}
       </div>
       </>}
       </div>

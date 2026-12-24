@@ -36,6 +36,8 @@ for (const url of [google, s3]) {
     const ChatWindow = load("components/chat/ChatWindow.tsx", {
       react: { ...React, useState: (initial) => ++stateIndex === 2 ? [true, () => {}] : React.useState(initial) },
       "@/components/common/UserAvatar": UserAvatar,
+      "@/components/common/ActionDialog": { useActionDialog: () => ({}) },
+      "@/components/chat/ChatDemoProvider": { useChatDemo: () => ({}) },
       "@/components/common/MediaGallery": {},
       "@/components/chat/ChatDocumentModal": {},
       "@/lib/chat-document-preview": {},
@@ -45,7 +47,8 @@ for (const url of [google, s3]) {
     }).default;
     const ChatSidebar = load("components/chat/ChatSidebar.tsx", {
       "@/components/common/UserAvatar": UserAvatar,
-      "@/data/mock-chat-data": { AI_QUICK_TOPICS: [] },
+      "@/data/ai-rag-topics": { AI_RAG_TOPICS: [] },
+      "@/components/chat/AiRagTopicModal": () => null,
     }).default;
     const item = { ...conversation, userAvatar: url };
     const windowHtml = renderToStaticMarkup(React.createElement(ChatWindow, { conversation: item }));

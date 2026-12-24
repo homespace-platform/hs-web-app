@@ -36,6 +36,7 @@ interface ChatSidebarProps {
   onDeleteAllAiSessions?: () => void;
   isAiClearing?: boolean;
   onTogglePinAiSession?: (id: string) => void;
+  assistantNotice?: string | null;
   isAiInitializing?: boolean;
   isAiSending?: boolean;
   onSelectTopic?: (prompt: string) => void;
@@ -65,6 +66,7 @@ export default function ChatSidebar({
   onDeleteAllAiSessions,
   isAiClearing = false,
   onTogglePinAiSession,
+  assistantNotice,
   isAiInitializing = false,
   isAiSending = false,
   onSelectTopic,
@@ -207,7 +209,7 @@ export default function ChatSidebar({
               <button
                 type="button"
                 onClick={onNewAiSession}
-                disabled={isAiInitializing}
+                disabled={!!assistantNotice || isAiInitializing}
                 className="w-full py-2 px-3 rounded-xl border border-border bg-card hover:bg-primary/5 hover:border-primary/40 text-foreground text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer shadow-2xs group"
               >
                 <Plus className="w-4 h-4 text-primary group-hover:scale-110 transition-transform" />
@@ -352,7 +354,7 @@ export default function ChatSidebar({
             </div>
 
             {/* Gợi ý nhanh: ghim cuối sidebar, danh sách lịch sử phía trên tự cuộn */}
-            {onSelectTopic && (
+            {assistantNotice ? <p role="status" className="border-t px-3 py-3 text-sm md:hidden">{assistantNotice}</p> : onSelectTopic && (
               <div className="shrink-0 border-t border-border/70 bg-muted/20 p-2">
                 <div className="px-1 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                   Gợi ý

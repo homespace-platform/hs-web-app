@@ -19,7 +19,39 @@ function load(relativePath, mocks = {}) {
 }
 
 const mapping = load("lib/ai-conversation.ts");
-const { createHomeAiChat } = load("lib/home-ai-chat.ts", { "@/lib/ai-conversation": mapping });
+
+test("a pause while sending overrides an older status response and the next refresh can enable chat", async () => {
+  let finish;
+  const pending = new Promise((resolve) => { finish = resolve; });
+  let refresh;
+  let unsubscribe;
+  const previousWindow = global.window;
+  const previousDocument = global.document;
+  global.window = { setInterval(fn) { refresh = fn; }, clearInterval() {} };
+  global.document = { hidden: false, addEventListener() {}, removeEventListener() {} };
+  try {
+    const status = load("lib/assistant-status.ts", {
+      react: { useSyncExternalStore(subscribe, snapshot) {
+        unsubscribe = subscribe(() => {});
+        return snapshot;
+      } },
+      "@/lib/axios-client": { get: () => pending },
+    });
+    const snapshot = status.useAssistantNotice();
+    assert.equal(status.handleAssistantPause({ response: { data: { code: "AI_DISABLED" } } }), true);
+    finish({ data: { result: { enabled: true } } });
+    await pending;
+    assert.match(snapshot(), /tạm dừng/);
+    await refresh();
+    assert.equal(snapshot(), null);
+  } finally {
+    unsubscribe?.();
+    global.window = previousWindow;
+    global.document = previousDocument;
+  }
+});
+
+const { createHomeAiChat } = load("lib/home-ai-chat.ts", { "@/lib/ai-conversation": mapping, "@/lib/assistant-status": { handleAssistantPause: () => false } });
 const detail = (id = "owned-session", messages = []) => ({ id, title: "Đoạn chat mới", messages, isPinned: false, createdAt: "2026-10-11T12:00:00Z", updatedAt: "2026-10-11T12:00:00Z" });
 const answer = { answer: "Đã tìm thấy phòng phù hợp", status: "ANSWERED", listingIds: ["00000000-0000-0000-0000-000000000001"], listingPositions: { "00000000-0000-0000-0000-000000000001": 3 }, suggestedQuestions: ["Vì sao bạn ưu tiên phòng này?"] };
 const deferred = () => { let resolve; const promise = new Promise((r) => { resolve = r; }); return { promise, resolve }; };
@@ -143,8 +175,11 @@ test("explicit handoff uses AI URL parameter, not direct-messaging conversationI
   assert.equal(mapping.aiConversationHref(""), "/chat?channel=ai");
 });
 
+const assistantStatus = { useAssistantNotice: () => null };
 const ChatWindow = load("components/chat/AiChatWindow.tsx", {
+  "@/lib/assistant-status": assistantStatus,
   "@/lib/ai-suggested-questions": load("lib/ai-suggested-questions.ts"),
+  "@/components/chat/AiThinkingProgress": () => null,
   "@/components/chat/GuestAiLoginDialog": () => null,
   "next/image": ({ unoptimized, ...props }) => React.createElement("img", props),
   "@/components/chat/AiListingCards": ({ listingIds, positions }) => React.createElement("div", { "data-card-ids": listingIds.join(","), "data-card-ordinal": positions?.[listingIds[0]] }),
@@ -247,6 +282,7 @@ test("contract cards and sources render beside, not instead of, listing cards an
 function renderHomeSearch(snapshot, chatVisible = false) {
   let booleanState = 0;
   const SearchBar = load("components/home/AiSearchBar.tsx", {
+    "@/lib/assistant-status": assistantStatus,
     "@/lib/guest-ai-session": { guestChatState: {} },
     react: { ...React, useState: (initial) => initial === false && ++booleanState <= 2 ? [chatVisible, () => {}] : React.useState(initial) },
     "next/dynamic": () => () => null,
@@ -257,6 +293,27 @@ function renderHomeSearch(snapshot, chatVisible = false) {
   }).default;
   return renderToStaticMarkup(React.createElement(SearchBar));
 }
+
+test("paused assistant keeps history visible and removes all composers", () => {
+  const previous = assistantStatus.useAssistantNotice;
+  assistantStatus.useAssistantNotice = () => "Quản trị viên đã tạm dừng trợ lý AI.";
+  try {
+    const session = { ...detail(), messages: [
+      mapping.toChatMessage({ id: "q", role: "user", content: "Tìm phòng cũ", createdAt: detail().createdAt }),
+    ] };
+    for (const size of ["full", "compact", "mini"]) {
+      const html = renderToStaticMarkup(React.createElement(ChatWindow, { session, size, onSendMessage() {} }));
+      assert.match(html, /Tìm phòng cũ/);
+      assert.match(html, /tạm dừng trợ lý AI/);
+      assert.doesNotMatch(html, /Gửi câu hỏi|Câu hỏi cho HomeSpace AI|data-ai-greeting/);
+    }
+    const home = renderHomeSearch({ session: null, isSending: false, error: null });
+    assert.match(home, /tạm dừng trợ lý AI/);
+    assert.doesNotMatch(home, /textarea|Hỏi AI ngay tại đây/);
+  } finally {
+    assistantStatus.useAssistantNotice = previous;
+  }
+});
 
 test("home shows quick AI search without featured-place shortcuts or selectors", () => {
   for (const session of [null, { id: "owned", messages: [] }]) {

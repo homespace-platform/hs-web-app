@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useMemo, useSyncExternalStore } from "react";
+import { useAssistantNotice } from "@/lib/assistant-status";
 import dynamic from "next/dynamic";
 import { Search, Sparkles, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -15,6 +16,7 @@ const HomeAiChatPanel = dynamic(() => import("./HomeAiChatPanel"), {
 });
 
 export default function AiSearchBar() {
+  const assistantNotice = useAssistantNotice();
   const { profile, authenticated, initialized } = useAuth();
   const ownerId = !initialized ? null : authenticated ? profile?.id ?? null : "guest";
   useEffect(() => { if (ownerId === "guest") return guestChatState.retain(); }, [ownerId]);
@@ -32,6 +34,7 @@ export default function AiSearchBar() {
   }, [chat]);
 
   const handleSearch = () => {
+    if (assistantNotice) return;
     setChatOpened(true);
     setChatVisible(true);
     const question = keyword.trim();
@@ -68,9 +71,11 @@ export default function AiSearchBar() {
       <div className="bg-card text-card-foreground rounded-2xl border border-border p-2 sm:p-3 relative z-30">
         <div className="mb-2 flex items-center justify-between gap-2 px-2 pt-1 text-xs">
           <span className="flex items-center gap-1.5 font-semibold text-primary"><Sparkles className="h-3.5 w-3.5" />Tìm kiếm nhanh AI</span>
-          <span className="hidden sm:inline text-muted-foreground">Hỏi AI ngay tại đây</span>
+          {!assistantNotice && <span className="hidden sm:inline text-muted-foreground">Hỏi AI ngay tại đây</span>}
         </div>
-        <form onSubmit={(event) => { event.preventDefault(); handleSearch(); }} className="flex flex-col sm:flex-row gap-2">
+        {assistantNotice ? (
+          <p role="status" className="px-2 pb-2 text-sm leading-relaxed">{assistantNotice}</p>
+        ) : <form onSubmit={(event) => { event.preventDefault(); handleSearch(); }} className="flex flex-col sm:flex-row gap-2">
           <div className="flex min-w-0 flex-1 items-start px-4 py-3 rounded-xl bg-muted/60 focus-within:ring-2 focus-within:ring-primary/40 focus-within:ring-offset-2 focus-within:ring-offset-background transition-colors">
             <Search className="w-5 h-5 text-primary shrink-0 mr-3 mt-1" />
             <textarea
@@ -99,7 +104,7 @@ export default function AiSearchBar() {
             {chatState.isSending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
             <span>{chatState.isSending ? "AI đang hỗ trợ…" : "Tìm kiếm nhanh AI"}</span>
           </Button>
-        </form>
+        </form>}
       </div>
 
       </div>

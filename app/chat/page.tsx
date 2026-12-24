@@ -21,6 +21,7 @@ import { useAuth } from "@/features/auth/useAuth";
 import { toAiSession } from "@/lib/ai-conversation";
 import { toast } from "sonner";
 import { listingToAttach } from "@/lib/chat-demo-state";
+import { handleAssistantPause, useAssistantNotice } from "@/lib/assistant-status";
 import { guestChatState, isGuestLoginRequired, resumeGuestConversation } from "@/lib/guest-ai-session";
 
 export default function ChatPage() {
@@ -33,6 +34,7 @@ export default function ChatPage() {
 
 function ChatWorkspace() {
   const { profile, authenticated, initialized, login } = useAuth();
+  const assistantNotice = useAssistantNotice();
   const ownerKey = !initialized ? null : authenticated ? profile?.id ?? null : "guest";
   useEffect(() => { if (ownerKey === "guest") return guestChatState.retain(); }, [ownerKey]);
   const ownerRef = useRef(ownerKey);
@@ -397,7 +399,7 @@ function ChatWorkspace() {
       );
     } catch (error) {
       if (ownerRef.current !== requestOwner) return;
-      if (isGuestLoginRequired(error)) {
+      if (handleAssistantPause(error) || isGuestLoginRequired(error)) {
         setAiSessions((prev) => prev.map((item) => item.id === targetSessionId
           ? { ...item, messages: item.messages.filter((message) => message.id !== userMsg.id) } : item));
         return;
@@ -560,6 +562,7 @@ function ChatWorkspace() {
                 onSelectAiSession={(id) => {
                   void handleSelectAiSession(id);
                 }}
+                assistantNotice={assistantNotice}
                 onNewAiSession={handleNewAiSession}
                 onDeleteAiSession={handleDeleteAiSession}
                 onDeleteAllAiSessions={authenticated ? handleDeleteAllAiSessions : undefined}
@@ -629,10 +632,10 @@ function ChatWorkspace() {
             ) : !authenticated ? (
               <div className="flex h-full flex-col items-center justify-center gap-4 px-6 text-center">
                 <h2 className="text-lg font-semibold">Đăng nhập để trò chuyện với chủ nhà</h2>
-                <p className="max-w-sm text-sm text-muted-foreground">Bạn vẫn có thể hỏi trợ lý AI và tìm nơi ở mà không cần tài khoản.</p>
+                <p className="max-w-sm text-sm text-muted-foreground">{assistantNotice ?? "Bạn vẫn có thể hỏi trợ lý AI và tìm nơi ở mà không cần tài khoản."}</p>
                 <div className="flex flex-wrap justify-center gap-3">
                   <button type="button" onClick={login} className="rounded-xl bg-primary px-4 py-2 text-sm font-medium text-primary-foreground cursor-pointer">Đăng nhập</button>
-                  <button type="button" onClick={() => setChatChannel("ai")} className="rounded-xl border border-border px-4 py-2 text-sm font-medium cursor-pointer">Hỏi trợ lý AI</button>
+                  {!assistantNotice && <button type="button" onClick={() => setChatChannel("ai")} className="rounded-xl border border-border px-4 py-2 text-sm font-medium cursor-pointer">Hỏi trợ lý AI</button>}
                 </div>
               </div>
             ) : activeDirectConversation ? (

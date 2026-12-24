@@ -45,12 +45,14 @@ function harness() {
   };
   const stub = () => null;
   const Window = load("components/chat/AiChatWindow.tsx", {
+    "@/lib/assistant-status": { useAssistantNotice: () => null },
     react: hooks, "next/image": stub, "@/lib/ai-suggested-questions": questions,
     "@/components/chat/AiListingCards": stub, "@/components/chat/AiListingLinks": stub,
     "@/lib/ai-listing-cards": { splitCardsAndLinks: () => new Map() },
     "@/components/chat/AiContractCards": stub, "@/lib/ai-contract-cards": { safeContractCards: () => [], aiStatusNote: () => null, aiSourceNote: () => null },
     "@/components/chat/AiAppointmentCards": stub, "@/lib/ai-appointment-cards": { safeAppointmentCards: () => [] },
     "@/data/mock-chat-data": { AI_QUICK_TOPICS: [] }, "@/components/chat/AiMarkdownMessage": stub,
+    "@/components/chat/AiThinkingProgress": stub,
     "@/components/chat/GuestAiLoginDialog": stub,
   }).default;
   return (props) => { cursor = 0; const tree = Window({ isVisible: false, ...props }); while (effects.length) effects.shift()(); return tree; };

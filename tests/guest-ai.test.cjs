@@ -109,7 +109,7 @@ test("real unmount clears guest memory; StrictMode remount preserves an active r
 
 test("home guest limit blocks before optimistic messages, create or paid ask", async () => {
   const mapping = load("lib/ai-conversation.ts");
-  const { createHomeAiChat } = load("lib/home-ai-chat.ts", { "@/lib/ai-conversation": mapping });
+  const { createHomeAiChat } = load("lib/home-ai-chat.ts", { "@/lib/ai-conversation": mapping, "@/lib/assistant-status": { handleAssistantPause: () => false } });
   let pending;
   const chat = createHomeAiChat("guest", { canAsk: (q) => { pending = q; return false; },
     createConversation: () => { throw Error("must not create"); }, ask: () => { throw Error("must not ask"); } });
@@ -158,7 +158,7 @@ test("AI chat is a public page; account-only pages remain guarded", () => {
 
 test("guest home controller supports search and follow-up without a login or paid greeting", async () => {
   const mapping = load("lib/ai-conversation.ts");
-  const { createHomeAiChat } = load("lib/home-ai-chat.ts", { "@/lib/ai-conversation": mapping });
+  const { createHomeAiChat } = load("lib/home-ai-chat.ts", { "@/lib/ai-conversation": mapping, "@/lib/assistant-status": { handleAssistantPause: () => false } });
   const calls = [];
   const chat = createHomeAiChat("guest", {
     createConversation: async () => { calls.push("create"); return { id: "guest-id", title: "Đoạn chat mới", messages: [], createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }; },

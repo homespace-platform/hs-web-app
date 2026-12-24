@@ -1,5 +1,6 @@
 import type { AiAskResponse, AiConversationDetail } from "@/types/ai.type";
 import type { AiChatSession } from "@/types/chat.type";
+import { handleAssistantPause } from "@/lib/assistant-status";
 import { toAiSession, toChatMessage } from "@/lib/ai-conversation";
 
 interface ChatApi {
@@ -68,6 +69,10 @@ export function createHomeAiChat(ownerId: string | null, api: ChatApi) {
         return true;
       } catch (error) {
         if (!active) return false;
+        if (handleAssistantPause(error)) {
+          update({ session: previousSession, error: null });
+          return false;
+        }
         const rateLimited = typeof error === "object" && error !== null && "response" in error
           && (error as { response?: { status?: number } }).response?.status === 429;
         const loginRequired = typeof error === "object" && error !== null && "code" in error
